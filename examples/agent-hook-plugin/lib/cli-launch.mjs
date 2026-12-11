@@ -108,17 +108,24 @@ export function quoteCmdArg(value, { doubleEscape = true } = {}) {
  *   `kind: "missing"` keeps `command: name` so a caller that spawns anyway
  *   gets the normal ENOENT.
  */
-export function resolveCliLaunch(name, {
-  platform = process.platform,
-  pathValue = process.env.PATH || process.env.Path || "",
-  pathExt = process.env.PATHEXT || DEFAULT_PATHEXT,
-  execPath = process.execPath,
-  comSpec = process.env.ComSpec || process.env.COMSPEC || "cmd.exe",
-  extraPaths = [],
-  npmEntry,
-  pathExists = existsSync,
-  readText = defaultReadText,
-} = {}) {
+/**
+ * 内部：对单个 name 执行完整查找逻辑。抽取自 resolveCliLaunch 主体，
+ * 以便 resolveCliLaunch 对 name + aliases 做轮询。
+ * 参数与原 resolveCliLaunch 完全一致（加上 name），返回值结构不变。
+ */
+function _resolveOne(name, opts) {
+  const {
+    platform = process.platform,
+    pathValue = process.env.PATH || process.env.Path || "",
+    pathExt = process.env.PATHEXT || DEFAULT_PATHEXT,
+    execPath = process.execPath,
+    comSpec = process.env.ComSpec || process.env.COMSPEC || "cmd.exe",
+    extraPaths = [],
+    npmEntry,
+    pathExists = existsSync,
+    readText = defaultReadText,
+  } = opts;
+
   if (platform !== "win32") {
     return { kind: "posix", command: name, argsPrefix: [], file: null, windowsVerbatimArguments: false };
   }
@@ -173,6 +180,40 @@ export function resolveCliLaunch(name, {
     if (launch) return launch;
   }
   return { kind: "missing", command: name, argsPrefix: [], file: null, windowsVerbatimArguments: false };
+}
+
+/**
+ * Resolve how to start a CLI.
+ *
+ * @param {string} name command name (`codex`) or an absolute path
+ * @param {object} [options]
+ * @param {"win32"|"darwin"|"linux"} [options.platform]
+ * @param {string} [options.pathValue] PATH
+ * @param {string} [options.pathExt] PATHEXT
+ * @param {string} [options.execPath] Node binary used for npm JS entries
+ * @param {string} [options.comSpec] cmd.exe path
+ * @param {string[]} [options.extraPaths] absolute files to try after PATH (known install locations), in order
+ * @param {string|null} [options.npmEntry] package entry relative to a PATH directory; defaults to NPM_ENTRIES[name]
+ * @param {string[]} [options.aliases] 当 name 查找失败时依次尝试的备选 CLI 名（国内版 IDE 适配）
+ * @param {(file: string) => boolean} [options.pathExists]
+ * @param {(file: string) => string} [options.readText]
+ * @returns {{kind: "exe"|"node-entry"|"cmd"|"posix"|"missing", command: string, argsPrefix: string[],
+ *   file: string|null, windowsVerbatimArguments: boolean}}
+ *   `kind: "missing"` keeps `command: name` so a caller that spawns anyway
+ *   gets the normal ENOENT.
+ *
+ * Aliases 语义：
+ *   查找顺序 name → aliases[0] → aliases[1] → ... → 返回第一个 kind !== "missing" 的结果
+ *   全部找不到时返回 _resolveOne(name) 的 missing 结果（保持 command: name 向后兼容）
+ */
+export function resolveCliLaunch(name, { aliases = [], ...rest } = {}) {
+  const primary = _resolveOne(name, rest);
+  if (primary.kind !== "missing") return primary;
+  for (const alias of aliases) {
+    const launch = _resolveOne(alias, rest);
+    if (launch.kind !== "missing") return launch;
+  }
+  return primary;
 }
 
 /**
