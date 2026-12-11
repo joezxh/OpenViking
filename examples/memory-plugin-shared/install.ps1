@@ -558,8 +558,71 @@ $OpenVikingInstallResult = @(& {
     }
   }
 
+  # ---- 国内版 IDE CLI 别名预处理（Windows 国内发行版适配） ----
+  function Get-CnIdeInstallRoot {
+    param([string]$Keyword)
+    $roots = @('HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+      'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall',
+      'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall')
+    foreach ($root in $roots) {
+      if (-not (Test-Path $root)) { continue }
+      $items = Get-ChildItem $root -ErrorAction SilentlyContinue
+      foreach ($item in $items) {
+        $p = Get-ItemProperty $item.PSPath -ErrorAction SilentlyContinue
+        if ($p.DisplayName -and ($p.DisplayName -like "*$Keyword*") -and $p.InstallLocation -and (Test-Path $p.InstallLocation)) {
+          return $p.InstallLocation.TrimEnd('\')
+        }
+      }
+    }
+    return $null
+  }
+
+  function Invoke-CnIdesPreflight {
+    $codebuddyRoot = Get-CnIdeInstallRoot 'CodeBuddy'
+    if ($codebuddyRoot) {
+      $codebuddyBin = Join-Path $codebuddyRoot 'bin'
+      if (Test-Path $codebuddyBin) {
+        $buddycnFix = @"
+@echo off
+setlocal
+set ELECTRON_RUN_AS_NODE=1
+node "%~dp0..\resources\app\out\cli.js" %*
+IF %ERRORLEVEL% NEQ 0 EXIT /b %ERRORLEVEL%
+endlocal
+"@
+        [IO.File]::WriteAllText((Join-Path $codebuddyBin 'buddycn.cmd'), $buddycnFix, [Text.Encoding]::ASCII)
+        Copy-Item (Join-Path $codebuddyBin 'buddycn.cmd') (Join-Path $codebuddyBin 'codebuddy.cmd') -Force
+        Write-Info 'CodeBuddy CN CLI: buddycn.cmd \u4fee\u590d + codebuddy.cmd \u522b\u540d'
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $parts = @($userPath -split ';')
+        if (-not ($parts -contains $codebuddyBin)) {
+          [Environment]::SetEnvironmentVariable('Path', "$userPath;$codebuddyBin", 'User')
+        }
+      }
+    }
+
+    $qoderUserBin = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.qoder-cn\bin\qoderclicn'
+    if (Test-Path $qoderUserBin) {
+      $qodercliAlias = @"
+@echo off
+call "qoderclicn.exe" %*
+"@
+      [IO.File]::WriteAllText((Join-Path $qoderUserBin 'qodercli.cmd'), $qodercliAlias, [Text.Encoding]::ASCII)
+      Write-Info 'Qoder CN CLI: qodercli.cmd \u522b\u540d'
+      $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+      $parts = @($userPath -split ';')
+      if (-not ($parts -contains $qoderUserBin)) {
+        [Environment]::SetEnvironmentVariable('Path', "$userPath;$qoderUserBin", 'User')
+      }
+    }
+  }
+
   function Invoke-Main {
     param([string[]]$ArgList, $Options)
+    # \u56fd\u5185\u7248 IDE \u9884\u5904\u7406\uff08\u5fc5\u987b\u5728 Get-Engine \u4e4b\u524d\u6267\u884c\uff0c
+    # \u56e0\u4e3a installer core \u9700\u8981 PATH \u4e2d\u6709 codebuddy/qodercli \u522b\u540d
+    Invoke-CnIdesPreflight
+
     # An explicit protocol list (old .NET defaults) may lack TLS 1.2. SystemDefault (0) is left alone: the OS
     # offers TLS 1.2 and 1.3 there, and Tls12 alone would turn 1.3 off.
     if ([int][Net.ServicePointManager]::SecurityProtocol -ne 0) { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 }
