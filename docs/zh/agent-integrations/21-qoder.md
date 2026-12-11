@@ -4,7 +4,12 @@
 
 ## 安装
 
-前置条件：Node.js 18+（Windows 上为 22+），以及 `qodercli`（或国内版 `qoderclicn`）在 `PATH` 中的 Qoder CLI。Windows 上请使用 Qoder CLI 1.1.88 或更新版本，插件的 hook 才不依赖 Git Bash。安装过程中会引导配置 OpenViking 连接信息；询问要接入哪些 Agent 时选择 **Qoder CLI**。
+前置条件：Node.js 18+（Windows 上为 22+），以及 Qoder CLI。Windows 上请使用 Qoder CLI 1.1.88 或更新版本，插件的 hook 才不依赖 Git Bash。
+
+- **国际版**：`qodercli` CLI 在 `PATH` 中。
+- **国内版（Qoder CN）**：CLI 名为 `qoderclicn`，位于 `~/.qoder-cn/bin/qoderclicn/qoderclicn.exe`。在 Windows 上运行 OpenViking 安装器会自动检测到国内版，在 `~/.qoder-cn/bin/qoderclicn/` 下创建 `qodercli.cmd` 别名，并将该目录注入用户级 `PATH`。
+
+安装过程中会引导配置 OpenViking 连接信息；询问要接入哪些 Agent 时选择 **Qoder CLI**。
 
 连接托管实例时，选择 **OpenViking 托管服务**，再选择服务商：
 
@@ -88,6 +93,8 @@ curl -fsSL https://openviking.ai/install | bash -s -- --uninstall --yes --harnes
 | 插件列表中没有它 | 重新运行安装器并确认 `qodercli` 在 `PATH` 中，然后新建会话。 |
 | MCP 连不上 | 检查 `~/.openviking/ovcli.conf` 中的 URL/API Key，然后新建会话。 |
 | 需要详细诊断 | 以 `OPENVIKING_DEBUG=1` 启动 Qoder，查看 `~/.openviking/logs/qoder-hooks.log`。 |
+| Windows 国内版装不上，`qodercli plugins list` 找不到 | 在新终端跑 `where.exe qoderclicn`，如找不到则 Qoder CN 未安装；如能找到 qoderclicn 但找不到 qodercli，手动在 `~/.qoder-cn/bin/qoderclicn/` 下创建 `qodercli.cmd`（内容为 `@echo off\ncall "qoderclicn.exe" %*`），并把该目录加入用户级 PATH。 |
+| 国内版 `doctor` 报告 CLI not found | OpenViking 支持 `cliAliases` 回退机制：如果 `qodercli` 不在 PATH 但 `qoderclicn` 在，doctor 会自动回退查找。确保至少有一个 CLI 名可用。 |
 
 ## 参见
 

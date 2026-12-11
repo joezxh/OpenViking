@@ -4,7 +4,12 @@
 
 ## 安装
 
-前置条件：Node.js 18+（Windows 上为 22+），以及 `codebuddy` CLI 在 `PATH` 中的 CodeBuddy Code。安装过程中会引导配置 OpenViking 连接信息；询问要接入哪些 Agent 时选择 **CodeBuddy Code**。
+前置条件：Node.js 18+（Windows 上为 22+），以及 CodeBuddy Code。
+
+- **国际版**：`codebuddy` CLI 在 `PATH` 中。
+- **国内版（CodeBuddy CN）**：CLI 名为 `buddycn`。在 Windows 上运行 OpenViking 安装器会自动检测已安装的 CodeBuddy CN（通过注册表查询 `InstallLocation`），修复其 `buddycn.cmd` 的路径引号 bug，并在 `{安装根}\bin\` 下创建 `codebuddy.cmd` 别名，同时将该目录注入用户级 `PATH`。安装器运行后新开的终端即可直接使用 `codebuddy --version`。
+
+安装过程中会引导配置 OpenViking 连接信息；询问要接入哪些 Agent 时选择 **CodeBuddy Code**。
 
 连接托管实例时，选择 **OpenViking 托管服务**，再选择服务商：
 
@@ -84,6 +89,8 @@ curl -fsSL https://openviking.ai/install | bash -s -- --uninstall --yes --harnes
 | 插件列表中没有它 | 重新运行安装器并确认 `codebuddy` 在 `PATH` 中，然后新建会话。 |
 | MCP 连不上 | 检查 `~/.openviking/ovcli.conf` 中的 URL/API Key，然后新建会话。 |
 | 需要详细诊断 | 以 `OPENVIKING_DEBUG=1` 启动 CodeBuddy，查看 `~/.openviking/logs/codebuddy-hooks.log`。 |
+| Windows 国内版装不上，`codebuddy plugin list` 找不到 | 在新终端跑 `where.exe buddycn`，如找不到则 CodeBuddy CN 未安装或未加 PATH；如能找到 buddycn 但找不到 codebuddy，说明安装器别名步骤未生效，手动复制 `{CodeBuddy 安装根}\bin\buddycn.cmd` 为同目录下的 `codebuddy.cmd`，并把该目录加入用户级 PATH。 |
+| 国内版 `doctor` 报告 CLI not found | OpenViking 支持 `cliAliases` 回退机制：如果 `codebuddy` 不在 PATH 但 `buddycn` 在，doctor 会自动回退查找。确保至少有一个 CLI 名可用。 |
 
 ## 参见
 
