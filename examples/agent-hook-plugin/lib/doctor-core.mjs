@@ -469,8 +469,8 @@ export function scanRcFiles(markers, home = userHome()) {
  * (https://nodejs.org/api/child_process.html#spawning-bat-and-cmd-files-on-windows).
  * The answer has the shape execFileSync's caller used to build.
  */
-export function runCommand(command, args = [], { timeoutMs = 10000, env = process.env, platform = process.platform, run = runCliSync } = {}) {
-  const resolveOptions = { platform, pathValue: env.PATH ?? env.Path ?? "", ...(env.PATHEXT ? { pathExt: env.PATHEXT } : {}) };
+export function runCommand(command, args = [], { timeoutMs = 10000, env = process.env, platform = process.platform, run = runCliSync, aliases = [] } = {}) {
+  const resolveOptions = { platform, pathValue: env.PATH ?? env.Path ?? "", aliases, ...(env.PATHEXT ? { pathExt: env.PATHEXT } : {}) };
   let result;
   try {
     result = run(command, args, { encoding: "utf-8", timeout: timeoutMs, env, stdio: ["ignore", "pipe", "pipe"] }, { resolveOptions });
@@ -1468,7 +1468,7 @@ export function tryJson(path) {
  * CLI its own way and add probes of its own between the version line and the
  * platform line.
  */
-export function checkEnvironment(report, { cliName, cliVersionArgs = ["--version"], launcherHint, nodePathFix, onCliFound } = {}) {
+export function checkEnvironment(report, { cliName, cliAliases = [], cliVersionArgs = ["--version"], launcherHint, nodePathFix, onCliFound } = {}) {
   report.section("Environment");
   const nodeMajor = parseNodeMajor(process.version);
   const nodePath = process.execPath;
@@ -1483,7 +1483,7 @@ export function checkEnvironment(report, { cliName, cliVersionArgs = ["--version
     report.info(`PATH resolves node to ${nodeOnPath} (this run used ${nodePath})`);
   }
 
-  const cli = runCommand(cliName, cliVersionArgs, { timeoutMs: 15000 });
+  const cli = runCommand(cliName, cliVersionArgs, { timeoutMs: 15000, aliases: cliAliases });
   if (cli.ok) {
     if (onCliFound) onCliFound(report, cli);
     else report.ok(cli.stdout.split("\n")[0]);

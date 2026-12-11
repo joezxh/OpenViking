@@ -160,6 +160,7 @@ const CLIENTS = {
   },
   codebuddy: {
     cliName: "codebuddy",
+    cliAliases: ["buddycn"],
     launcherHint: "CodeBuddy Code",
     manifest: () => hostPlugin(".codebuddy-plugin", "plugin.json"),
     hooks: () => hostPlugin("hooks", "hooks.json"),
@@ -169,6 +170,7 @@ const CLIENTS = {
   },
   qoder: {
     cliName: "qodercli",
+    cliAliases: ["qoderclicn"],
     launcherHint: "Qoder CLI",
     manifest: () => hostPlugin(".qoder-plugin", "plugin.json"),
     hooks: () => hostPlugin("hooks", "hooks.json"),
