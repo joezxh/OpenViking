@@ -127,8 +127,9 @@ docker-compose.override.yml
 /demo_data/*
 /benchmark_data/*
 .claude
-# Only the parser's scratch dirs, not all of `.openviking/` — a workspace keeps
-# its committed `.openviking/config.json` there (`config.local.json` is private).
+# `.openviking/` runtime artifacts — config.json is generated on first run,
+# media/downloads are scratch. Only commit if you intentionally customize.
+.openviking/config.json
 .openviking/media/
 .openviking/downloads/
 .openviking/config.local.json
@@ -223,6 +224,9 @@ openviking/_version.py
 specs/
 .trae/
 .codex/
+.codebuddy/
+.cursor/
+.qoder/
 .ttadk/
 tests/integration/.tmp_*/
 
