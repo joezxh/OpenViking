@@ -194,6 +194,33 @@ ov grep "openviking" --uri viking://resources/volcengine/OpenViking/docs/en
 
 独自のアプリには [Python](../../sdk/python/README.md)、[Go](../../sdk/go/README.md)、[TypeScript](../../sdk/typescript/README.md) SDK、または [HTTP API](https://docs.openviking.ai/en/api/01-overview) を使えます。
 
+## リポジトリ構成
+
+このモノレポの各トップレベルディレクトリの機能：
+
+| ディレクトリ | 機能 |
+| --- | --- |
+| [`agent-plugins/`](../../agent-plugins/) | ポータブルな [Agent Plugins 1.0](https://agent-plugins.org/) パッケージ。サーバーへの stdio MCP プロキシと、リコール・経験・リソース・ルール検索・かんばんボードなどのスキル。npm 依存ゼロ。 |
+| [`benchmark/`](../../benchmark/) | 評価シナリオ：VikingBot を使った LoCoMo メモリ評価、RAG 評価、文書理解（OmniDocBench）、メモリ組織化、ベクトル DB パフォーマンス、AML 実験。 |
+| [`bot/`](../../bot/README.md) | VikingBot：OpenViking に組み込まれたマルチチャネルエージェント——CLI チャット、Feishu/Slack/Telegram ゲートウェイ、エージェントツール、スキルとサブエージェント、セッションの自動コミット。 |
+| [`crates/`](../../crates/ov_cli/README.md) | Rust ワークスペース：`ov_cli`（ネイティブ `ov` バイナリ）、`ov_svr` / `ov_svr-python`（サーバーエンジンと Python バインディング）、`ragfs` / `ragfs-python`（RAG ファイルシステムエンジン）。 |
+| [`deploy/`](../../deploy/helm/README.md) | デプロイ資産：Docker パッケージングと Kubernetes 用 Helm チャート。 |
+| [`docs/`](../../docs/) | ドキュメントのソース：docs.openviking.ai サイト（en/zh/ja）、このリポジトリの README とリリースノート。 |
+| [`examples/`](../../examples/) | 実行可能な統合とサンプル：エージェント hook、OpenClaw/OpenCode/DSH/OpenWebUI プラグイン、基本的な使い方、Kubernetes Helm、セッションエクスポートなど。 |
+| [`frontend/`](../../frontend/README.md) | [`@openviking/react`](../../frontend/packages/react/README.md) コンポーネントライブラリ、アイコンのソース、Rspress コンポーネントドキュメントサイト。 |
+| [`integrations/`](../../integrations/frameworks/README.md) | フレームワークアダプター：`langchain-openviking` と Microsoft Agent Framework プロバイダー。それぞれ独立してインストール・リリース。 |
+| [`npm/`](../../npm/cli/README.md) | `@openviking/cli`：プラットフォーム別のネイティブ `ov` バイナリをインストールする npm 配布パッケージ。 |
+| [`openviking/`](../../openviking/) | `openviking-server` の基盤となるコア Python パッケージ：`viking://` 仮想ファイルシステム、リソースの取り込みと解析、検索、メモリとセッションのコミット、サーバー HTTP/MCP API、設定、認証、テレメトリ、VikingBot プロキシ。 |
+| [`openviking_cli/`](../../openviking_cli/) | `openviking-server` の基盤となる Python ランタイム：init ウィザード、`doctor` 診断、`ov` コマンドを Rust バイナリに委譲する薄いラッパー。 |
+| [`openviking_gateway/`](../../openviking_gateway/) | モデルゲートウェイ：LLM 呼び出し的上流プロバイダーへ中継し、OpenAI Chat / Responses / Anthropic ツールプロトコル変換、上流別課金、プロンプトキャッシュ、コンテキスト圧縮をサポート。 |
+| [`sdk/`](../../sdk/python/README.md) | クライアント SDK：[Python](../../sdk/python/README.md)（軽量 HTTP SDK）、[TypeScript](../../sdk/typescript/README.md)、[Go](../../sdk/go/README.md)。Apache 2.0。 |
+| [`scripts/`](../../scripts/) | ビルドとメンテナンスのスクリプト：リリースツール、ゲートウェイの受け入れ検証・負荷テストツール、Postgres キューのチェックなど。 |
+| [`tests/`](../../tests/README.md) | Python のユニットテスト、統合テスト、エンドツーエンドのワークフローテスト（client、server、session、gateway、ベクトル DB）。 |
+| [`web-studio/`](../../web-studio/README.md) | React/Vite 製 Web Studio SPA：リソース管理、検索、ボットセッション、運用診断。起動中のサーバーへの接続が必要。 |
+| [`third_party/`](../../third_party/) | 同梱のサードパーティソース（LevelDB、spdlog など）。各プロジェクト本来のライセンスが適用される。 |
+
+ルートの `Dockerfile`、`docker-compose.yml`、`Caddyfile`、`Cargo.toml`、`pyproject.toml` が、これらのパッケージをインストール可能な `openviking` 配布パッケージ、Docker イメージ、Rust ワークスペースにまとめています。
+
 ## エージェントと組み合わせて使う
 
 コーディングエージェントを OpenViking に接続して、セッションをまたいで記憶を引き継ぎます。メモリプラグインのインストーラーは Claude Code、Codex、Cursor、TRAE、OpenCode などに対応し、入っているツールを自動で検出します。

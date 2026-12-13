@@ -18,6 +18,7 @@
 - [4. 落地使用流程规范](#4-落地使用流程规范)
 - [5. 验收与验证标准](#5-验收与验证标准)
 - [6. 附录](#6-附录)
+- [7. 项目管理控制面（`project_management`）](#7-项目管理控制面project_management)
 
 ---
 
@@ -73,12 +74,12 @@ flowchart TB
 
 **客户端差异表**（六类客户端均为 OpenViking 共享记忆流宿主：自动召回、捕获、commit、离线补投链路一致；差异仅在会话结束提交行为）：
 
-| 客户端 | 会话结束提交行为 | 说明 | 官方集成文档 |
+| 客户端 | 会话结束提交行为 | 说明（含国内版 CLI 别名） | 官方集成文档 |
 |---|---|---|---|
 | Trae / Trae CN | 无 SessionEnd 事件，由服务端空闲提交兜底 | 插件在 Stop 事件捕获；会话前缀 `tr-` / `trcn-` | `agent-integrations/13-trae.md` |
 | Cursor | sessionEnd 不在 hooks 中触发，服务端兜底 | 窗口关闭时 Cursor 不再运行 hooks | `agent-integrations/12-cursor.md` |
-| Qoder CLI | 基线行为（会话结束即提交） | 与共享基线一致 | `agent-integrations/21-qoder.md` |
-| CodeBuddy Code | headless（`-p`）模式不触发 SessionEnd，服务端兜底 | 交互模式按基线行为 | `agent-integrations/20-codebuddy.md` |
+| Qoder / Qoder CN | 基线行为（会话结束即提交） | 国际版 CLI `qodercli`；国内版原生名为 `qoderclicn`，**Windows 安装器自动创建 `qodercli.cmd` 别名并注入 PATH** | `agent-integrations/21-qoder.md` |
+| CodeBuddy / CodeBuddy CN | headless（`-p`）模式不触发 SessionEnd，服务端兜底 | 交互模式按基线行为；国际版 CLI `codebuddy`；国内版原生名为 `buddycn`，**Windows 安装器自动修复其 `buddycn.cmd` 的路径引号问题并创建 `codebuddy.cmd` 别名** | `agent-integrations/20-codebuddy.md` |
 | Codex | SessionEnd 需 Codex 0.145+ | 低版本由服务端兜底 | `agent-integrations/04-codex.md` |
 | Claude Code | 基线行为（会话结束即提交） | 与共享基线一致 | `agent-integrations/02-claude-code.md` |
 
@@ -114,6 +115,11 @@ flowchart TB
 7. **`ov` CLI 不读取仓库级 `.openviking/config.json`**：该配置只被各客户端的记忆插件（hooks/MCP，共享配置加载器）读取。用 CLI 手动操作时不会自动应用项目工作区上下文。
 8. **ADMIN 角色对账号内全部资源隐含 `manage` 权限**：管理员账号应最小化设置，日常治理用独立 ADMIN 账号而非 ROOT。
 9. **工作记忆（working memory）默认关闭**：会话提交默认只抽取长期记忆（preferences / entities / events 等类别）；如需提交后保留近期工作上下文，需按会话设置 `keep_recent_count` 等策略。
+10. **国内版 IDE CLI 名称不匹配由三层防御架构兜底**：CodeBuddy 国内版 CLI 为 `buddycn`、Qoder 国内版 CLI 为 `qoderclicn`，与国际版硬编码 `codebuddy` / `qodercli` 不匹配。OpenViking 通过三层防御确保插件在两类发行版上均可工作：
+    - **安装层（`install.ps1`）**：自动扫描注册表定位 CodeBuddy CN 安装路径，修复其 `buddycn.cmd` 的 `%~dp0..` 路径引号问题，创建 `codebuddy.cmd` → `buddycn.cmd` 别名并注入用户 PATH；同时扫描 `~/.qoder-cn/bin/qoderclicn`，创建 `qodercli.cmd` 别名；
+    - **CLI 启动层（`cli-launch.mjs` → `resolveCliLaunch()`）**：新增 `aliases` 参数，查找顺序为 `name → aliases[0] → aliases[1] → …`，主名找不到时自动轮询备选名（如 `codebuddy` → `buddycn`）；
+    - **诊断层（`doctor-core.mjs` → `runCommand()`）**：透传 `aliases` 配置，doctor 脚本使用与插件运行时一致的查找逻辑定位 CLI；
+    这三层均已通过单元测试（`cli-launch.test.mjs`、`doctor-core.test.mjs`）覆盖，团队成员无需手动配置别名。
 
 ### 1.4 实施路线概览
 
@@ -537,12 +543,18 @@ ov ls viking://resources/projects/p3/tech            # ❌ 应不可见
 
 > 本节以 Trae 为例。使用 Cursor / Qoder / CodeBuddy / Codex / Claude Code 的成员：安装方式按 1.1 客户端差异表对应的官方文档执行；连接配置（`~/.openviking/ovcli.conf`）、仓库工作区配置（3.3）与全部服务端行为对六类客户端完全通用。
 
-**前置条件**：官方安装器要求 macOS 或 Linux + Node 18+。Windows 成员请在 WSL2 内使用 Trae 插件链路，或仅使用 MCP/CLI 方式连接服务端（功能等价，自动召回以 MCP 所在客户端为准）。
+**前置条件**：官方安装器支持 macOS、Linux 和 Windows（原生 PowerShell），要求 Node 22+。Windows 安装器（`install.ps1`）内置了 **国内版 IDE CLI 别名自动处理**：安装时会扫描注册表定位 CodeBuddy CN 安装路径，修复其 `buddycn.cmd` 脚本的路径引号问题并创建 `codebuddy.cmd` 别名注入 PATH；同时为 Qoder CN 的 `qoderclicn.exe` 创建 `qodercli.cmd` 别名。这一过程无需成员手动干预（详见 1.3 第 10 条三层防御架构说明）。若成员机器上检测不到 Node 22+，安装器会自动下载并安装私有 Node 到 `%LOCALAPPDATA%\OpenViking\node` 并加入 PATH。
 
 **第 1 步：安装 OpenViking for Trae**
 
+macOS / Linux：
 ```bash
 curl -fsSL https://openviking.ai/install | bash
+```
+
+Windows（PowerShell，直接执行即可，`install.ps1` 会自动处理国内版 IDE CLI 别名与 PATH 注入）：
+```powershell
+irm https://openviking.ai/install.ps1 | iex
 ```
 
 交互中选择：
@@ -890,6 +902,7 @@ ov ls viking://resources/projects/p1 --tags "project=p1,type=decision"
 
 - [ ] 2.1–2.10 配置全部完成，ACL 与加密已启用并验证
 - [ ] 20 名成员账号、密钥分发、OpenViking 插件安装率 100%（按各自客户端）
+- [ ] Windows 成员安装器（`install.ps1`）自动别名处理验证通过：CodeBuddy CN → `codebuddy.cmd` 可在 PATH 中找到；Qoder CN → `qodercli.cmd` 可在 PATH 中找到（详见 1.3 第 10 条三层防御）
 - [ ] 5 个项目空间、20 个角色组、ACL 矩阵与 2.8 完全一致
 - [ ] 5.1 权限用例 12/12 通过（含退组收权、检索过滤）
 - [ ] 5.2 同步用例 9/9 通过（含空闲兜底提交、加密落盘）
@@ -984,13 +997,17 @@ ov acl grant "$base/public" --principal "group:${p}-sales" --level read
 | 写入被拒 `PERMISSION_DENIED` | 角色无对应级别权限（如销售写 `public/`）；属预期，走授权流程而非绕过 |
 | 召回串项目 | 检查仓库 `.openviking/config.json` 的 `peer.id` 是否正确；遵守 4.2 红线（一会话一项目） |
 | 加密报错/数据无法读取 | 确认密钥文件存在且未轮换丢失；密钥备份恢复流程（2.2） |
-| Windows 成员无法安装 | 官方安装器要求 macOS/Linux + Node 18+；使用 WSL2，或改用 MCP + `ov` CLI 方式接入 |
+| Windows 成员安装或插件不生效 | 用 PowerShell 执行 `irm https://openviking.ai/install.ps1 \| iex`（不要用旧的 `curl \| bash`）；安装器会自动安装 Node 22+ 到 `%LOCALAPPDATA%\OpenViking\node` 并加入 PATH；安装完成后重启客户端 |
+| CodeBuddy CN 插件找不到 CLI 命令 | 安装器应已在 CodeBuddy CN 的安装目录 `bin\` 下创建 `buddycn.cmd`（已修复路径引号）和 `codebuddy.cmd` 别名，并注入用户 PATH。手动验证：检查注册表 `HKLM/HKCU\Software\...Uninstall` 中 CodeBuddy 的 `InstallLocation\bin\buddycn.cmd` 是否存在且能直接运行；若缺失，可手动创建别名 `@echo off` + `call buddycn.cmd %*` 保存为 `codebuddy.cmd` 放在同一目录 |
+| Qoder CN 插件找不到 CLI 命令 | 安装器应已在 `~/.qoder-cn/bin/qodercli.cmd` 创建别名指向 `qoderclicn.exe`，并把该目录加入用户 PATH。手动验证：确认 `qoderclicn.exe` 存在于 `~/.qoder-cn/bin/`；若别名缺失，手动创建 `@echo off` + `call qoderclicn.exe %*` 保存为 `qodercli.cmd` |
+| 国内版 IDE doctor 报告 CLI not found | doctor 脚本已支持 aliases 轮询（`cli-launch.mjs` 第 209–216 行）。若仍报 not found，用 `where codebuddy` / `where qodercli` 确认别名路径是否已进 PATH；Windows 安装器的 PATH 更新需要重开终端窗口生效 |
 
 ### 附录 D：参考文档索引（本仓库 `docs/en/`）
 
 | 主题 | 文档 |
 |---|---|
 | 客户端接入 | `agent-integrations/13-trae.md`、`12-cursor.md`、`21-qoder.md`、`20-codebuddy.md`、`04-codex.md`、`02-claude-code.md`、`16-capability-reference.md` |
+| 国内版 IDE CLI 别名（三层防御实现） | `examples/memory-plugin-shared/install.ps1`（安装层别名创建与脚本修复）、`examples/agent-hook-plugin/lib/cli-launch.mjs`（`resolveCliLaunch()` aliases 轮询）、`examples/agent-hook-plugin/lib/doctor-core.mjs`（`runCommand()` aliases 透传）、`examples/agent-hook-plugin/lib/cli-launch.test.mjs`、`examples/memory-plugin-shared/doctor-core.test.mjs` |
 | 多租户与身份模型 | `concepts/01-account-model.md`、`getting-started/18-accounts.md`、`getting-started/19-users.md` |
 | ACL 与权限 | `concepts/15-acl.md`、`api/04-acl.md`、`getting-started/22-sharing.md` |
 | 加密 | `concepts/10-encryption.md` |
@@ -999,6 +1016,70 @@ ov acl grant "$base/public" --principal "group:${p}-sales" --level read
 | 客户端与工作区配置 | `configuration/02-client.md` |
 | 管理 API | `api/08-admin.md` |
 | 部署与运维 | `docker-compose.yml`（仓库根）、`guides/03-deployment.md`、`guides/21-private-operations.md` |
+
+---
+
+## 7. 项目管理控制面（`project_management`）
+
+> 本章对应 `feat/project-management` 分支交付的项目控制面能力。服务端默认关闭：需在配置中显式设置 `project_management.enabled = true` 后，以下 API、Web 页面与客户端项目能力才会生效。关闭时所有 `/api/v1/projects/*` 路由返回功能不可用，个人记忆与原有召回链路完全不受影响。
+>
+> **注意配置位置**：`project_management` 必须写在 ov.conf 的 **`server` 节内部**（服务端仅从 `server` 节构建 `ServerConfig`，写在顶层会被静默忽略），且该开关是启动期配置，修改后需重启服务：
+>
+> ```json
+> {
+>   "server": {
+>     "host": "0.0.0.0",
+>     "port": 1933,
+>     "project_management": { "enabled": true }
+>   }
+> }
+> ```
+>
+> 启用后可通过 `GET /api/v1/projects/capabilities` 确认（`enabled: true` 时 Web Studio 管理侧导航才会出现"项目管理"入口）。
+
+### 7.1 项目、角色与默认权限矩阵
+
+- 项目 ID 形如 `p1`、`p2-sales`（小写字母数字加 `-`/`_`，最长 64 字符）；每个项目自动创建 4 个角色组：`{project_id}-dev`、`{project_id}-pm`、`{project_id}-eng`、`{project_id}-sales`，角色归属完全复用 AccountStore Group，不新增成员模型。
+- 默认权限矩阵共 12 条授权（root 对根路径 read；`team/`：dev 写、pm 写；`tech/`：dev 写、pm 读、eng 写；`public/`：dev 读、pm 写、sales 读），与第 2 章 ACL 配置一致。
+- 非成员访问项目返回"不存在"语义（`NOT_FOUND`），不泄露项目存在性；ADMIN/ROOT 可见全部项目。
+
+### 7.2 模块树与技术目录
+
+- 每个项目支持多层技术模块树（`GET/POST /projects/{id}/modules`、`PATCH .../move`），模块路径映射到 `viking://resources/projects/{project_id}/tech/` 下的子树。
+- 保护规则：含直接内容（项目知识、共享知识、会话投影、未终态蒸馏任务）的节点不可被移入为"有直接内容的父节点"（`TARGET_PARENT_HAS_DIRECT_CONTENT`）；移动成环被拒绝（`MODULE_TREE_CYCLE`）；叶子状态随内容自动维护。删除前需通过 `has_module_content` 检查。
+- 模块变更需要项目 revision CAS（乐观锁），并发修改返回 `409` 冲突。
+
+### 7.3 会话绑定与项目会话视图
+
+- 会话首次携带 `project_id`/`module_id` 发消息时服务端原子绑定（写入 `SessionMeta`，锁内 compare-and-set）；绑定后不可改绑到其他项目，跨项目再绑定返回 `409 SESSION_BATCH_BINDING_CONFLICT`。
+- 批量消息写入前整批预检：一批消息至多允许一个一致的绑定对。
+- `GET /projects/{id}/sessions`：ADMIN 可见项目全部会话归属，但只有会话所有者本人可读消息内容（他人会话 `can_read_messages=false`）；普通成员仅见自己的绑定会话。销售角色请求技术模块会话返回 404。
+- 客户端（hooks 插件）每条消息重复携带当前项目/模块绑定；未选择项目时不携带字段，保留服务端权威绑定。
+
+### 7.4 项目知识与共享知识
+
+- 项目知识三级目录：`viking://resources/projects/{project_id}/team|tech|public`，读写权限按 7.1 矩阵执行。
+- 共享知识条目必须携带 `owner_project_id` + `owner_module_id`；owner 不会因拥有该条目自动获得其他项目的读取权，跨项目可见性只由 ACL grant 决定。
+- 蒸馏来源会话必须属于目标项目+模块，否则拒绝（来源一致性校验）。
+
+### 7.5 蒸馏（distill）流水线
+
+- 会话→知识的蒸馏任务持久化存储（FileStore/SQLStore 双实现），任务错误只保留稳定错误码（如 `DISTILL_PUBLISH_FAILED`），详细堆栈仅写服务端日志。
+- 版本语义不变：服务侧 `task.version += 1`，存储层仅接受下一版本。
+- 已知限制：蒸馏进程重启后不会自动恢复执行中的任务（需人工重触发）；`purge` 的 `delete_knowledge=True` 路径未启用。
+
+### 7.6 工作区清单与 Git 同步
+
+- 客户端清单（manifest）只上传元数据（路径、大小、SHA-256、语言、状态），文件内容永不上传；忽略清单内置排除密钥/凭据类文件（`.env*`、`*.pem`、`id_rsa` 等）。
+- 清单 canonical hash 客户端与服务端算法一致（排序 JSON + SHA-256）。
+- Git 凭据（token）服务端加密存储（base64 密文），API 响应只回显 `credential_configured`/`credential_ref`，永不回显明文；轮换时先分配新 ref、项目 CAS 成功后再写密文并清理旧密文。
+- 已知限制：真实 HTTPS Git 远端拉取与 VikingFS 集成未在测试环境验证；Windows 下 FileStore 为进程内锁，多进程部署需使用 SQL Store。
+
+### 7.7 客户端与 Web Studio
+
+- 客户端项目上下文缓存：键为 server/account/user/project 的 SHA-256，ETag/304 增量刷新；仅在 timeout/network/unavailable/rate_limited 时允许使用过期缓存降级。
+- 项目知识自动召回使用独立 token 预算（默认 max_tokens=1200），与个人记忆召回互不挤占；可在 `.openviking/config.json` 的 `project.knowledge` 节调整。
+- Web Studio 新增"项目"页面（列表/详情/模块/会话/知识/蒸馏/仓库），入口在文件系统页头部；功能开关探测失败时入口自动隐藏，不影响其他页面。
 
 ---
 

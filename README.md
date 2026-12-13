@@ -194,6 +194,33 @@ ov grep "openviking" --uri viking://resources/volcengine/OpenViking/docs/en
 
 Build your own integration with the [Python](sdk/python/README.md), [Go](sdk/go/README.md), or [TypeScript](sdk/typescript/README.md) SDK, or the [HTTP API](https://docs.openviking.ai/en/api/01-overview).
 
+## Repository structure
+
+What each top-level directory in this monorepo holds:
+
+| Directory | Capability |
+| --- | --- |
+| [`agent-plugins/`](agent-plugins/) | Portable [Agent Plugins 1.0](https://agent-plugins.org/) package: stdio MCP proxy to the server plus skills for recall, experience, resources, rule search, and a kanban board. Zero npm dependencies. |
+| [`benchmark/`](benchmark/) | Evaluation scenarios: LoCoMo memory evaluation via VikingBot, RAG evaluation, document understanding (OmniDocBench), memory organization, vector-DB performance, and AML experiments. |
+| [`bot/`](bot/README.md) | VikingBot: the multi-channel agent built into OpenViking — CLI chat, Feishu/Slack/Telegram gateway, agent tools, skills/subagents, and automatic session commit. |
+| [`crates/`](crates/ov_cli/README.md) | Rust workspace: `ov_cli` (the native `ov` binary), `ov_svr` / `ov_svr-python` (server engine and Python bindings), `ragfs` / `ragfs-python` (RAG filesystem engine). |
+| [`deploy/`](deploy/helm/README.md) | Deployment assets: Docker packaging and Helm charts for Kubernetes. |
+| [`docs/`](docs/) | Documentation sources: the docs.openviking.ai site (en/zh/ja), this repository's READMEs, and release notes. |
+| [`examples/`](examples/) | Runnable integrations and samples: agent hooks, OpenClaw/OpenCode/DSH/OpenWebUI plugins, basic usage, Kubernetes Helm, session export, and more. |
+| [`frontend/`](frontend/README.md) | The [`@openviking/react`](frontend/packages/react/README.md) component library, its icon sources, and the Rspress component docs site. |
+| [`integrations/`](integrations/frameworks/README.md) | Framework adapters: `langchain-openviking` and the Microsoft Agent Framework provider, each independently installed and released. |
+| [`npm/`](npm/cli/README.md) | `@openviking/cli`: the npm distribution that installs the platform-specific native `ov` binary. |
+| [`openviking/`](openviking/) | The core Python package behind `openviking-server`: the `viking://` virtual filesystem, resource ingestion and parsing, retrieval, memory and session commit, server HTTP/MCP APIs, config, auth, telemetry, and the VikingBot proxy. |
+| [`openviking_cli/`](openviking_cli/) | The Python runtime behind `openviking-server`: the init wizard, `doctor` diagnostics, and a thin wrapper that delegates `ov` commands to the Rust binary. |
+| [`openviking_gateway/`](openviking_gateway/) | The model gateway: proxies LLM calls to upstream providers with OpenAI Chat / Responses / Anthropic tool-protocol translation, per-upstream accounting, prompt caching, and context compaction. |
+| [`sdk/`](sdk/python/README.md) | Client SDKs: [Python](sdk/python/README.md) (lightweight HTTP SDK), [TypeScript](sdk/typescript/README.md), and [Go](sdk/go/README.md), Apache 2.0. |
+| [`scripts/`](scripts/) | Build support and maintenance scripts: release tooling, gateway acceptance/benchmark utilities, and Postgres queue checks. |
+| [`tests/`](tests/README.md) | Python unit/integration tests and end-to-end workflow tests (client, server, session, gateway, vector-DB). |
+| [`web-studio/`](web-studio/README.md) | The React/Vite Web Studio SPA: resource management, retrieval, bot-backed sessions, and operational diagnostics. Connects to a running server. |
+| [`third_party/`](third_party/) | Vendored third-party sources (e.g. LevelDB, spdlog) under their original licenses. |
+
+The `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `Cargo.toml`, and `pyproject.toml` at the root wire these packages into the installable `openviking` distribution, the Docker image, and the Rust workspace.
+
 ## Use it with your agent
 
 Connect your coding agent to OpenViking for cross-session context. The OpenViking plugin installer covers Claude Code, Codex, TraeCode CLI, Cursor, TRAE, CodeBuddy Code, Qoder CLI, GitHub Copilot, ZCode, Kimi Code, Antigravity, OpenCode, pi and DeepSeek Harness (DSH), and detects which ones you have. All of them run one shared plugin flow: each one recalls context before a prompt and captures every turn into memory. To connect a client with no plugin, point it at the [OpenViking gateway](https://docs.openviking.ai/en/guides/15-gateway) instead; nothing is installed in the client.

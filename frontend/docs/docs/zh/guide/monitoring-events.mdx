@@ -132,7 +132,7 @@
 ### RenderFault
 
 ```ts
-Fault<'render'>;
+Fault<"render">;
 ```
 
 ### CodeReady
@@ -146,7 +146,7 @@ Ready & {
 ### CodeFault
 
 ```ts
-Fault<'resource-load' | 'configuration' | 'unknown'>;
+Fault<"resource-load" | "configuration" | "unknown">;
 ```
 
 ### MediaReady
@@ -160,7 +160,7 @@ Ready & {
 ### MediaFault
 
 ```ts
-Fault<'resource-load' | 'unknown'>;
+Fault<"resource-load" | "unknown">;
 ```
 
 ### OperationFault
@@ -259,22 +259,22 @@ Ready & { readonly firstContentObserved: boolean };
 
 ```ts
 Fault<
-  | 'configuration'
-  | 'network'
-  | 'http'
-  | 'business'
-  | 'response-read'
-  | 'protocol'
-  | 'host-service'
-  | 'renderer'
-  | 'unknown'
+  | "configuration"
+  | "network"
+  | "http"
+  | "business"
+  | "response-read"
+  | "protocol"
+  | "host-service"
+  | "renderer"
+  | "unknown"
 >;
 ```
 
 ### PersistenceFault
 
 ```ts
-Fault<'storage' | 'host-service' | 'unknown'>;
+Fault<"storage" | "host-service" | "unknown">;
 ```
 
 ### RequestSummary
@@ -347,7 +347,7 @@ Ready &
 ### StreamReadFault
 
 ```ts
-Fault<'network' | 'response-read' | 'unknown'> & RequestSummary;
+Fault<"network" | "response-read" | "unknown"> & RequestSummary;
 ```
 
 ### PollFields
@@ -365,20 +365,20 @@ Fault<'network' | 'response-read' | 'unknown'> & RequestSummary;
 
 ```ts
 Fault<
-  | 'network'
-  | 'http'
-  | 'business'
-  | 'configuration'
-  | 'response-read'
-  | 'host-service'
-  | 'unknown'
+  | "network"
+  | "http"
+  | "business"
+  | "configuration"
+  | "response-read"
+  | "host-service"
+  | "unknown"
 > & PollFields;
 ```
 
 ### PollProtocolFault
 
 ```ts
-Fault<'protocol'> & PollFields;
+Fault<"protocol"> & PollFields;
 ```
 
 ### PollRecovered

@@ -193,6 +193,33 @@ ov grep "openviking" --uri viking://resources/volcengine/OpenViking/docs/zh
 
 构建自己的应用，可使用 [Python](../../sdk/python/README_CN.md)、[Go](../../sdk/go/README_CN.md)、[TypeScript](../../sdk/typescript/README_CN.md) SDK 或 [HTTP API](https://docs.openviking.ai/zh/api/01-overview)。
 
+## 仓库结构
+
+本 monorepo 各顶层目录的能力：
+
+| 目录 | 能力 |
+| --- | --- |
+| [`agent-plugins/`](../../agent-plugins/) | 可移植的 [Agent Plugins 1.0](https://agent-plugins.org/) 插件包：指向服务端的 stdio MCP 代理，以及召回、经验、资源、规则检索和看板等技能，零 npm 依赖。 |
+| [`benchmark/`](../../benchmark/) | 评测场景：基于 VikingBot 的 LoCoMo 记忆评测、RAG 评测、文档理解（OmniDocBench）、记忆组织、向量库性能与 AML 实验。 |
+| [`bot/`](../../bot/README.md) | VikingBot：内置于 OpenViking 的多渠道 Agent——CLI 聊天、飞书/Slack/Telegram 网关、Agent 工具、技能与子 Agent、会话自动提交。 |
+| [`crates/`](../../crates/ov_cli/README.md) | Rust 工作区：`ov_cli`（原生 `ov` 二进制）、`ov_svr` / `ov_svr-python`（服务端引擎及 Python 绑定）、`ragfs` / `ragfs-python`（RAG 文件系统引擎）。 |
+| [`deploy/`](../../deploy/helm/README.md) | 部署资产：Docker 打包和 Kubernetes Helm Chart。 |
+| [`docs/`](../../docs/) | 文档源码：docs.openviking.ai 站点（en/zh/ja）、本仓库的 README 与发布说明。 |
+| [`examples/`](../../examples/) | 可运行的集成与示例：Agent hook、OpenClaw/OpenCode/DSH/OpenWebUI 插件、基础用法、Kubernetes Helm、会话导出等。 |
+| [`frontend/`](../../frontend/README.md) | [`@openviking/react`](../../frontend/packages/react/README.md) 组件库、图标源文件及 Rspress 组件文档站。 |
+| [`integrations/`](../../integrations/frameworks/README.md) | 框架适配器：`langchain-openviking` 和 Microsoft Agent Framework Provider，各自独立安装与发布。 |
+| [`npm/`](../../npm/cli/README.md) | `@openviking/cli`：npm 发行包，安装对应平台的原生 `ov` 二进制。 |
+| [`openviking/`](../../openviking/) | `openviking-server` 背后的核心 Python 包：`viking://` 虚拟文件系统、资源导入与解析、检索、记忆与会话提交、服务端 HTTP/MCP API、配置、鉴权、遥测和 VikingBot 代理。 |
+| [`openviking_cli/`](../../openviking_cli/) | `openviking-server` 背后的 Python 运行时：init 向导、`doctor` 诊断，以及将 `ov` 命令委托给 Rust 二进制的轻量包装。 |
+| [`openviking_gateway/`](../../openviking_gateway/) | 模型网关：代理 LLM 调用到上游模型服务，支持 OpenAI Chat / Responses / Anthropic 工具协议转换、按上游计费、Prompt 缓存和上下文压缩。 |
+| [`sdk/`](../../sdk/python/README_CN.md) | 客户端 SDK：[Python](../../sdk/python/README_CN.md)（轻量 HTTP SDK）、[TypeScript](../../sdk/typescript/README_CN.md)、[Go](../../sdk/go/README_CN.md)，Apache 2.0 协议。 |
+| [`scripts/`](../../scripts/) | 构建维护脚本：发布工具、网关验收/压测工具、Postgres 队列检查等。 |
+| [`tests/`](../../tests/README.md) | Python 单元测试、集成测试与端到端流程测试（client、server、session、gateway、向量库）。 |
+| [`web-studio/`](../../web-studio/README_CN.md) | React/Vite 版 Web Studio 单页应用：资源管理、检索、机器人会话和运维诊断，需连接运行中的服务端。 |
+| [`third_party/`](../../third_party/) | 内置的第三方源码（如 LevelDB、spdlog），保留各自原有协议。 |
+
+根目录的 `Dockerfile`、`docker-compose.yml`、`Caddyfile`、`Cargo.toml` 和 `pyproject.toml` 将这些包组装为可安装的 `openviking` 发行包、Docker 镜像和 Rust 工作区。
+
 ## 接入你的 Agent
 
 把 coding agent 接入 OpenViking，跨会话共享上下文。OpenViking 插件安装脚本支持 Claude Code、Codex、Cursor、TRAE、OpenCode 等，会自动检测本机装了哪些。
