@@ -115,6 +115,9 @@ export function createOvHttp(cfg = {}, {
         };
       }
       const traceId = responseTraceId(body);
+      // Optional response metadata for conditional requests (project context
+      // ETags). Existing callers ignore the extra field.
+      const etag = response.headers.get("etag") || "";
       if (!response.ok || body?.status === "error") {
         return {
           ok: false,
@@ -122,9 +125,16 @@ export function createOvHttp(cfg = {}, {
           result: null,
           error: body?.error || { message: `HTTP ${response.status}` },
           traceId,
+          ...(etag ? { etag } : {}),
         };
       }
-      return { ok: true, status: response.status, result: body?.result ?? body ?? {}, traceId };
+      return {
+        ok: true,
+        status: response.status,
+        result: body?.result ?? body ?? {},
+        traceId,
+        ...(etag ? { etag } : {}),
+      };
     } catch (error) {
       const message = error?.message || String(error);
       // External cancellation and the request deadline are both aborts,

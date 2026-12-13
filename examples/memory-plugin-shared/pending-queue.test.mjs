@@ -32,6 +32,27 @@ test("replayPending sends queued entries and removes them after success", async 
   });
 });
 
+test("project/module bindings survive pending persistence and replay unchanged", async () => {
+  await withPendingDir(async () => {
+    const payload = {
+      role: "user",
+      content: "queued project turn",
+      project_id: "p1",
+      module_id: "mod_api",
+    };
+    await enqueue("addMessage", "queue-project", payload);
+    assert.equal((await listPending())[0].entry.payload.project_id, "p1");
+    assert.equal((await listPending())[0].entry.payload.module_id, "mod_api");
+
+    const calls = [];
+    await replayPending(async (path, init) => {
+      calls.push(JSON.parse(init.body));
+      return { ok: true };
+    }, () => {});
+    assert.deepEqual(calls, [payload]);
+  });
+});
+
 test("enqueue deduplicates identical payloads", async () => {
   await withPendingDir(async () => {
     const payload = { role: "user", parts: [{ type: "text", text: "same" }] };

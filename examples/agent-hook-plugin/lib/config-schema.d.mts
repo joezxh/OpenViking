@@ -9,6 +9,10 @@ export interface Knob {
   env?: string;
   aliases?: string[];
   workspace?: string;
+  workspaceString?: boolean;
+  nullable?: boolean;
+  items?: string[];
+  pattern?: string;
   sendOnlyWhenConfigured?: boolean;
   capability: string;
 }
@@ -19,6 +23,10 @@ export const KNOB_BY_NAME: Map<string, Knob>;
 export const KNOB_BY_KEY: Map<string, Knob>;
 export const WORKSPACE_KNOB_MAP: Record<string, string>;
 export const WORKSPACE_ENUMS: Record<string, string[] | null>;
+export const WORKSPACE_NULLABLE: Set<string>;
+export const WORKSPACE_LISTS: Record<string, string[]>;
+export const WORKSPACE_STRINGS: Set<string>;
+export const WORKSPACE_PATTERNS: Record<string, string>;
 export const WORKSPACE_RANGES: Record<string, { min: number; max: number; integer: boolean }>;
 export const HARNESS_KEYS: Record<string, string>;
 export const HARNESS_CONFIG_KEYS: Set<string>;

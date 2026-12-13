@@ -50,6 +50,55 @@
         }
       }
     },
+    "project": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Optional project selection and local budgets. The id names a resource, not a credential or authorization grant; the server checks membership and roles on every request.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "default": "",
+          "description": "Project id. Empty disables project context and project knowledge retrieval."
+        },
+        "module_id": {
+          "type": ["string", "null"],
+          "maxLength": 128,
+          "default": null,
+          "description": "Explicit module id. When null, the longest matching repository-relative module path is used, falling back to the project default/general module."
+        },
+        "active_role": {
+          "enum": ["dev", "pm", "eng", "sales", null],
+          "default": null,
+          "description": "Optional active role. It must be among the roles returned for the current user; it never grants a role. With multiple valid roles, null adds no role tag."
+        },
+        "knowledge": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "auto_recall": { "type": "boolean", "default": true },
+            "scopes": {
+              "type": "array",
+              "items": { "enum": ["project", "shared"] },
+              "default": ["project", "shared"],
+              "description": "Lists union across layers; a leading \"!reset\" clears lower-layer values."
+            },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 5 },
+            "max_tokens": { "type": "integer", "minimum": 64, "maximum": 200000, "default": 1200 },
+            "timeout_ms": { "type": "integer", "minimum": 1000, "maximum": 600000, "default": 8000 }
+          }
+        },
+        "manifest": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "auto_upload": { "type": "boolean", "default": true },
+            "include_untracked": { "type": "boolean", "default": false },
+            "debounce_ms": { "type": "integer", "minimum": 1000, "maximum": 3600000, "default": 30000 }
+          }
+        }
+      }
+    },
     "recall": {
       "type": "object",
       "additionalProperties": true,

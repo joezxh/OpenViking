@@ -10,6 +10,7 @@ import { ovSessionId } from "../lib/flow/tool.mjs";
 import { toMcpProxyConfig } from "../lib/mcp-proxy-config.mjs";
 import { createOpenVikingMcpProxy } from "../lib/mcp-proxy-core.mjs";
 import { loadHost } from "../hosts/index.mjs";
+import { createProjectKnowledgeDecorator } from "../lib/project-knowledge-mcp.mjs";
 
 /**
  * The installer writes the client id into the MCP server's environment; it is
@@ -49,5 +50,9 @@ if (isDirectRun()) {
     readConfig: (env) => readProxyConfig(env, host?.id || "agent-hook", host?.config),
     loggerFactory: createLogger,
     defaultHistorySession: historySessionFor(host),
+    decorateProjectKnowledgeCall: async (args, context) => {
+      const cfg = loadAgentHookConfig(host?.id || "agent-hook", undefined, host?.config);
+      return createProjectKnowledgeDecorator()(args, { ...context, config: { ...cfg, ...context.config } });
+    },
   }).start();
 }

@@ -33,7 +33,7 @@
  *               as `<name>Configured` and `recall-core` reads it from there.
  */
 
-export const CAPABILITIES = ["connection", "peer", "recall", "capture", "session", "debug"];
+export const CAPABILITIES = ["connection", "peer", "project", "recall", "capture", "session", "debug"];
 
 /** @type {ReadonlyArray<object>} */
 export const KNOBS = [
@@ -66,6 +66,114 @@ export const KNOBS = [
   { name: "peerId", type: "string", default: "", env: "OPENVIKING_PEER_ID", aliases: ["peer_id"], workspace: "peer.id", capability: "peer" },
   { name: "peerSource", type: "template", default: "", env: "OPENVIKING_PEER_SOURCE", workspace: "peer.source", capability: "peer" },
   { name: "workspacePeer", type: "bool", default: true, env: "OPENVIKING_WORKSPACE_PEER", capability: "peer" },
+
+  // ── project control plane ─────────────────────────────────────────────
+  // These are local selection and budget preferences, never authorization.
+  // The project id names a resource; the server re-checks membership and the
+  // role must be one the context response says this user actually holds.
+  {
+    name: "projectId",
+    type: "string",
+    default: "",
+    env: "OPENVIKING_PROJECT_ID",
+    workspace: "project.id",
+    workspaceString: true,
+    pattern: "^[a-z0-9][a-z0-9_-]{0,63}$",
+    capability: "project",
+  },
+  {
+    name: "projectModuleId",
+    type: "string",
+    default: null,
+    env: "OPENVIKING_PROJECT_MODULE_ID",
+    workspace: "project.module_id",
+    workspaceString: true,
+    nullable: true,
+    capability: "project",
+  },
+  {
+    name: "projectActiveRole",
+    type: "enum",
+    values: ["dev", "pm", "eng", "sales"],
+    default: null,
+    env: "OPENVIKING_PROJECT_ACTIVE_ROLE",
+    workspace: "project.active_role",
+    nullable: true,
+    capability: "project",
+  },
+  {
+    name: "projectKnowledgeAutoRecall",
+    type: "bool",
+    default: true,
+    env: "OPENVIKING_PROJECT_KNOWLEDGE_AUTO_RECALL",
+    workspace: "project.knowledge.auto_recall",
+    capability: "project",
+  },
+  {
+    name: "projectKnowledgeScopes",
+    type: "list",
+    default: ["project", "shared"],
+    items: ["project", "shared"],
+    env: "OPENVIKING_PROJECT_KNOWLEDGE_SCOPES",
+    workspace: "project.knowledge.scopes",
+    capability: "project",
+  },
+  {
+    name: "projectKnowledgeLimit",
+    type: "int",
+    default: 5,
+    min: 1,
+    max: 50,
+    env: "OPENVIKING_PROJECT_KNOWLEDGE_LIMIT",
+    workspace: "project.knowledge.limit",
+    capability: "project",
+  },
+  {
+    name: "projectKnowledgeMaxTokens",
+    type: "int",
+    default: 1200,
+    min: 64,
+    max: 200000,
+    env: "OPENVIKING_PROJECT_KNOWLEDGE_MAX_TOKENS",
+    workspace: "project.knowledge.max_tokens",
+    capability: "project",
+  },
+  {
+    name: "projectKnowledgeTimeoutMs",
+    type: "int",
+    default: 8000,
+    min: 1000,
+    max: 600000,
+    env: "OPENVIKING_PROJECT_KNOWLEDGE_TIMEOUT_MS",
+    workspace: "project.knowledge.timeout_ms",
+    capability: "project",
+  },
+  {
+    name: "projectManifestAutoUpload",
+    type: "bool",
+    default: true,
+    env: "OPENVIKING_PROJECT_MANIFEST_AUTO_UPLOAD",
+    workspace: "project.manifest.auto_upload",
+    capability: "project",
+  },
+  {
+    name: "projectManifestIncludeUntracked",
+    type: "bool",
+    default: false,
+    env: "OPENVIKING_PROJECT_MANIFEST_INCLUDE_UNTRACKED",
+    workspace: "project.manifest.include_untracked",
+    capability: "project",
+  },
+  {
+    name: "projectManifestDebounceMs",
+    type: "int",
+    default: 30000,
+    min: 1000,
+    max: 3600000,
+    env: "OPENVIKING_PROJECT_MANIFEST_DEBOUNCE_MS",
+    workspace: "project.manifest.debounce_ms",
+    capability: "project",
+  },
 
   // ── recall ────────────────────────────────────────────────────────────
   {
@@ -252,6 +360,26 @@ export const WORKSPACE_ENUMS = Object.fromEntries(
   KNOBS.filter((knob) => knob.workspace).map((knob) => [knob.workspace, knob.values || null]),
 );
 
+/** Workspace paths where JSON `null` means “let the client decide”. */
+export const WORKSPACE_NULLABLE = new Set(
+  KNOBS.filter((knob) => knob.workspace && knob.nullable).map((knob) => knob.workspace),
+);
+
+/** Allowed members for workspace string lists (for example knowledge scopes). */
+export const WORKSPACE_LISTS = Object.fromEntries(
+  KNOBS.filter((knob) => knob.workspace && knob.items).map((knob) => [knob.workspace, knob.items]),
+);
+
+/** Workspace paths whose value must be a string (and not e.g. a number). */
+export const WORKSPACE_STRINGS = new Set(
+  KNOBS.filter((knob) => knob.workspace && knob.workspaceString).map((knob) => knob.workspace),
+);
+
+/** String patterns a workspace value must satisfy. */
+export const WORKSPACE_PATTERNS = Object.fromEntries(
+  KNOBS.filter((knob) => knob.workspace && knob.pattern).map((knob) => [knob.workspace, knob.pattern]),
+);
+
 export const WORKSPACE_RANGES = Object.fromEntries(
   KNOBS.filter((knob) => knob.workspace && knob.min !== undefined && knob.max !== undefined)
     .map((knob) => [knob.workspace, {
@@ -313,7 +441,13 @@ const FALSE_WORDS = ["0", "false", "no", "off"];
  * would take the host's session down with it.
  */
 export function coerceKnobValue(knob, raw, fallback) {
-  if (raw === undefined || raw === null) return fallback;
+  if (raw === undefined) return fallback;
+  // Only explicitly nullable knobs distinguish JSON/environment `null` from an
+  // absent value. Existing knobs keep their historical null-to-default rule.
+  if (raw === null) return knob.nullable ? null : fallback;
+  if (knob.pattern && typeof raw === "string" && !new RegExp(knob.pattern).test(raw.trim())) {
+    return fallback;
+  }
   switch (knob.type) {
     case "bool": {
       if (typeof raw === "boolean") return raw;
@@ -331,6 +465,7 @@ export function coerceKnobValue(knob, raw, fallback) {
       return knob.max === undefined ? floored : Math.min(knob.max, floored);
     }
     case "enum": {
+      if (knob.nullable && raw === null) return null;
       const word = String(raw ?? "").trim();
       return (knob.values || []).includes(word) ? word : fallback;
     }
@@ -349,7 +484,8 @@ export function coerceKnobValue(knob, raw, fallback) {
         ? raw
         : typeof raw === "string" ? raw.split(",") : null;
       if (!items) return fallback;
-      return items.filter((item) => typeof item === "string").map((item) => item.trim()).filter(Boolean);
+      const parsed = items.filter((item) => typeof item === "string").map((item) => item.trim()).filter(Boolean);
+      return knob.items ? parsed.filter((item) => knob.items.includes(item)) : parsed;
     }
     default: {
       const text = String(raw ?? "").trim();

@@ -23,7 +23,15 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 
-import { WORKSPACE_ENUMS, WORKSPACE_KNOB_MAP, WORKSPACE_RANGES } from "./config-schema.mjs";
+import {
+  WORKSPACE_ENUMS,
+  WORKSPACE_KNOB_MAP,
+  WORKSPACE_LISTS,
+  WORKSPACE_NULLABLE,
+  WORKSPACE_PATTERNS,
+  WORKSPACE_RANGES,
+  WORKSPACE_STRINGS,
+} from "./config-schema.mjs";
 import { CONFIG_DIR_NAME, LOCAL_FILE, TEAM_FILE } from "./workspace-identity.mjs";
 
 /**
@@ -360,10 +368,41 @@ export function normalizeWorkspaceConfig(value, warnings = []) {
     set(value, path, clamped);
   }
 
+  for (const path of WORKSPACE_STRINGS) {
+    const raw = get(value, path);
+    if (raw === undefined || (raw === null && WORKSPACE_NULLABLE.has(path))) continue;
+    if (typeof raw !== "string") {
+      warnings.push(`ignored '${path}': ${JSON.stringify(raw)} is not a string`);
+      set(value, path, undefined);
+      continue;
+    }
+    const pattern = WORKSPACE_PATTERNS[path];
+    if (pattern && !new RegExp(pattern).test(raw.trim())) {
+      warnings.push(`ignored '${path}': ${JSON.stringify(raw)} does not match ${pattern}`);
+      set(value, path, undefined);
+    }
+  }
+
+  for (const [path, allowedValues] of Object.entries(WORKSPACE_LISTS)) {
+    const raw = get(value, path);
+    if (raw === undefined) continue;
+    if (!Array.isArray(raw)) {
+      warnings.push(`ignored '${path}': ${JSON.stringify(raw)} is not an array`);
+      set(value, path, undefined);
+      continue;
+    }
+    const allowed = new Set(allowedValues);
+    const valid = raw.filter((item) => typeof item === "string" && allowed.has(item));
+    if (valid.length !== raw.length) {
+      warnings.push(`ignored invalid entries in '${path}': allowed values are ${allowedValues.join(", ")}`);
+    }
+    set(value, path, valid.length ? [...new Set(valid)] : undefined);
+  }
+
   for (const [path, allowed] of Object.entries(ENUMS)) {
     if (!allowed) continue;
     const raw = get(value, path);
-    if (raw === undefined) continue;
+    if (raw === undefined || (raw === null && WORKSPACE_NULLABLE.has(path))) continue;
     if (!allowed.includes(raw)) {
       warnings.push(`ignored '${path}': ${JSON.stringify(raw)} is not one of ${allowed.join(", ")}`);
       set(value, path, undefined);

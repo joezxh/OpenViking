@@ -108,6 +108,17 @@ async function captureTurns(ctx, state, stateFile) {
   const wanted = cfg.captureMode !== "keyword"
     || messages.some((message) => message?.role === "user" && hasCaptureTrigger(messageText(message)));
   const sends = wanted ? messages.filter(Boolean) : [];
+  // The binding is repeated on every outgoing message, including queued
+  // retries. The server accepts the same pair on an already-bound session and
+  // rejects a conflicting one; pending replay therefore cannot lose it.
+  const binding = ctx.projectPayload || {};
+  const boundSends = Object.keys(binding).length
+    ? sends.map((message) => (
+      message.project_id || message.module_id
+        ? message
+        : { ...message, ...binding }
+    ))
+    : sends;
 
   let sent = 0;
   let captured = 0;
@@ -116,7 +127,7 @@ async function captureTurns(ctx, state, stateFile) {
     // A host that calls the event again until it succeeds keeps the turns itself;
     // the offline queue is for events nobody would repeat.
     const queue = !host.redeliverEvents?.includes(ctx.event);
-    const result = await addAgentMessages(ctx.fetchJSON, ctx.sessionId, sends, ctx.peerId, { ...cfg, queue });
+    const result = await addAgentMessages(ctx.fetchJSON, ctx.sessionId, boundSends, ctx.peerId, { ...cfg, queue });
     sent = result.sent;
     captured = result.sent + result.queued;
     // Content the server refused will never land, so the request it refused
@@ -171,6 +182,13 @@ export async function capture(ctx) {
   if (!done) {
     ctx.outcome.error = "lock_timeout";
     ctx.log("capture_lock_timeout");
+  } else if (ctx.project?.resolved && ctx.cfg.projectManifestAutoUpload) {
+    // Metadata collection runs after the personal capture lock is released and
+    // never changes its cursor/commit result. The worker has its own debounce
+    // and lock; errors are swallowed inside the best-effort uploader.
+    await maybeUploadProjectManifest(ctx).catch((error) => {
+      ctx.log("project_manifest_degraded", { reason: error?.code || "failed" });
+    });
   }
   return {};
 }

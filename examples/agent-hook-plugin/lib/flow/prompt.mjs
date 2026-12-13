@@ -11,6 +11,8 @@ import {
   writeHookState,
 } from "../agent-hook-runtime.mjs";
 import { isCaptureEnabled } from "../capture-utils.mjs";
+import { isRecallEnabled } from "../recall-core.mjs";
+import { buildProjectKnowledgeBlock, urisInText } from "../project-knowledge.mjs";
 import { appendNote } from "./notes.mjs";
 import { deliverPointer } from "./pointer.mjs";
 import { archiveBlock, contextBlock, profileBlock } from "./start.mjs";
@@ -73,6 +75,27 @@ export async function promptSubmit(ctx) {
       ctx.outcome.recall = { ...details, block: undefined, latencyMs: Date.now() - now };
       return details.block || null;
     };
+    const projectKnowledge = async (personalBlock) => {
+      if (!ctx.project?.resolved || !ctx.cfg.projectKnowledgeAutoRecall || !isRecallEnabled(ctx.cfg)) {
+        return { block: "", degraded: "" };
+      }
+      const excluded = urisInText(personalBlock, state.recallBlock);
+      const details = await buildProjectKnowledgeBlock({
+        fetchJSON: ctx.fetchJSON,
+        config: ctx.cfg,
+        ctx: ctx.project,
+        query: prompt,
+        excludeUris: excluded,
+        signal: read.signal,
+      });
+      if (details.degraded) ctx.log("project_knowledge_degraded", { reason: details.degraded });
+      ctx.outcome.projectKnowledge = {
+        count: details.contentCount || 0,
+        degraded: details.degraded || "",
+        budgetUsed: details.budgetUsed || 0,
+      };
+      return details;
+    };
     const [profileBlocks, archive, recallBlock] = await Promise.all([
       profiles(),
       state.archivePending
@@ -80,9 +103,11 @@ export async function promptSubmit(ctx) {
         : "",
       recall(),
     ]);
+    const projectBlock = await projectKnowledge(recallBlock);
     parts.push(...profileBlocks);
     if (archive) parts.push(contextBlock("session-start", archive));
     if (recallBlock) parts.push(recallBlock);
+    if (projectBlock.block) parts.push(projectBlock.block);
 
     const delivered = deliverPointer(ctx, state);
     if (delivered.pointer) parts.push(delivered.pointer);

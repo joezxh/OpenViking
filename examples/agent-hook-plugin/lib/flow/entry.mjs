@@ -7,6 +7,7 @@ import { createAgentLogger, loadAgentHookConfig } from "../agent-hook-runtime.mj
 import { maybeDetach, readHookStdin } from "../async-writer.mjs";
 import { stringifyHookJson } from "../hook-io.mjs";
 import { mayDetach, runStage } from "./index.mjs";
+import { maybeUploadProjectManifest } from "../project-manifest-worker.mjs";
 
 export async function runHookProcess(host) {
   const event = process.argv[2] || process.env.OPENVIKING_HOOK_EVENT || "";
@@ -37,7 +38,10 @@ export async function runHookProcess(host) {
     }
     if (!payload || typeof payload !== "object") payload = {};
     try {
-      answer(await runStage(host, event, payload, { detached: process.env.OV_HOOK_WORKER === "1" }), payload);
+      answer(await runStage(host, event, payload, {
+        detached: process.env.OV_HOOK_WORKER === "1",
+        afterCapture: maybeUploadProjectManifest,
+      }), payload);
     } catch (error) {
       createAgentLogger(host.id, event, cfg).logError("uncaught", error);
       answer({}, payload);

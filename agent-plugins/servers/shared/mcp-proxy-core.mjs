@@ -149,6 +149,9 @@ export function createOpenVikingMcpProxy({
   // (params) => the OV session id of the host session making this tools/call,
   // or "" when the harness cannot tell; fills `session_history`'s `session`.
   defaultHistorySession = null,
+  // Harness-specific decorator for search_project_knowledge arguments. The
+  // portable bundle intentionally supplies none and stays connection-only.
+  decorateProjectKnowledgeCall = null,
 } = {}) {
   if (typeof fetchImpl !== "function") {
     throw new Error("global fetch is required; use Node.js 18 or newer");
@@ -197,16 +200,34 @@ export function createOpenVikingMcpProxy({
       return outbound;
     }
     const additions = localTools().filter((tool) => tool?.name);
+    const upstreamTools = outbound.result.tools;
     if (additions.length === 0) return outbound;
     const localNames = new Set(additions.map((tool) => tool.name));
-    const upstreamTools = outbound.result.tools.filter((tool) => !localNames.has(tool?.name));
+    const filteredUpstream = upstreamTools.filter((tool) => !localNames.has(tool?.name));
     return {
       ...outbound,
       result: {
         ...outbound.result,
-        tools: [...upstreamTools, ...additions],
+        tools: [...filteredUpstream, ...additions],
       },
     };
+  }
+
+  async function withProjectKnowledgeDefaults(message) {
+    if (typeof decorateProjectKnowledgeCall !== "function") return message;
+    if (message.method !== "tools/call" || message.params?.name !== "search_project_knowledge") return message;
+    try {
+      const args = await decorateProjectKnowledgeCall(message.params.arguments || {}, {
+        config: proxyConfig,
+        fetchImpl,
+      });
+      if (!args || typeof args !== "object") return message;
+      return { ...message, params: { ...message.params, arguments: args } };
+    } catch (error) {
+      // A local resolver/cache failure must not block an explicit manual call.
+      logError("project_knowledge_defaults", error);
+      return message;
+    }
   }
 
   async function callLocalTool(message) {
@@ -461,6 +482,7 @@ export function createOpenVikingMcpProxy({
     }
 
     message = withDefaultHistorySession(message);
+    message = await withProjectKnowledgeDefaults(message);
     const expectsResponse = isRequest(message);
     if (message.method === "initialize") {
       initializeRequest = cloneMessage(message);

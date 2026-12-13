@@ -14,6 +14,7 @@ import {
 } from "../agent-hook-runtime.mjs";
 import { isCaptureEnabled } from "../capture-utils.mjs";
 import { isBypassed } from "../session-model.mjs";
+import { projectPayload, projectTags, resolveProjectContext } from "../project-context.mjs";
 import { capture } from "./capture.mjs";
 import { promptSubmit } from "./prompt.mjs";
 import { sessionCompacted, sessionStart } from "./start.mjs";
@@ -81,7 +82,7 @@ function transcriptReader(host) {
  * know what the event did; a hook process leaves the config to be loaded for
  * the event's directory.
  */
-export async function runStage(host, event, payload = {}, { detached = false, cfg: given, outcome = {} } = {}) {
+export async function runStage(host, event, payload = {}, { detached = false, cfg: given, outcome = {}, afterCapture = null } = {}) {
   const stage = stageOf(host, event);
   if (!stage) return {};
   if (stage === "toolCall") return toolCall(host, payload, event);
@@ -122,6 +123,10 @@ export async function runStage(host, event, payload = {}, { detached = false, cf
     // messages because session writes read it from the body only.
     get peerId() { return counterpart ? "" : agent.effectivePeer.peerId; },
     peer,
+    project: null,
+    projectPayload: {},
+    projectTags: {},
+    afterCapture,
     log,
     logError,
     // What the event did, for `host.observe` and an in-process caller.
@@ -136,10 +141,33 @@ export async function runStage(host, event, payload = {}, { detached = false, cf
   if (skip) {
     log("skip", { reason: skip });
     ctx.outcome.skip = skip;
+  } else if (cfg.projectId || cfg.project?.id) {
+    // Resolve once per hook process. All failures degrade internally and must
+    // leave the personal-memory path untouched.
+    ctx.project = await resolveProjectContext({
+      config: cfg,
+      cwd,
+      fetchJSON: ctx.fetchJSON,
+      signal: read.signal,
+    }).catch((error) => {
+      logError("project_context", error);
+      return null;
+    });
+    ctx.projectPayload = projectPayload(ctx.project);
+    ctx.projectTags = projectTags(ctx.project);
+  }
+  if (skip) {
+    // Already reported; no second branch.
   } else if (stage === "start") output = await sessionStart(ctx);
   else if (stage === "prompt") output = await promptSubmit(ctx);
   else if (stage === "compacted") output = await sessionCompacted(ctx);
   else output = await capture(ctx);
+
+  // Process-only Git/manifest collection stays out of the in-process shared
+  // closure. The subprocess entry injects this best-effort hook after capture.
+  if (!skip && ctx.project?.resolved && ctx.afterCapture) {
+    await Promise.resolve(ctx.afterCapture(ctx)).catch((error) => logError("project_manifest", error));
+  }
 
   if (output.context && host.present) output = { ...output, context: host.present(ctx, output.context) };
   if (host.observe) {
