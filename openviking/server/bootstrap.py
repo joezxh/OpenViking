@@ -670,7 +670,7 @@ def _start_vikingbot_gateway(
         python_cmd = sys.executable
         try:
             result = subprocess.run(
-                [python_cmd, "-m", "vikingbot", "--help"], capture_output=True, timeout=15
+                [python_cmd, "-m", "vikingbot", "--help"], capture_output=True, timeout=60
             )
             if result.returncode == 0:
                 vikingbot_cmd = [python_cmd, "-m", "vikingbot", "gateway"]
