@@ -256,6 +256,21 @@ def _resolve_event_search_tags(
     return normalize_search_tags(chosen)
 
 
+def _with_project_source_tags(
+    tags: List[str], project_id: Optional[str], module_id: Optional[str]
+) -> List[str]:
+    """Append immutable project source labels without moving memory ownership."""
+    if not project_id:
+        return tags
+    from openviking.utils.tags import normalize_search_tags
+
+    scoped = list(tags)
+    scoped.append(f"project={project_id}")
+    if module_id:
+        scoped.append(f"module={module_id}")
+    return normalize_search_tags(scoped)
+
+
 def _message_peer_ids(messages: List[Message]) -> set[str]:
     return {
         peer_id
@@ -392,6 +407,10 @@ class SessionMeta:
     # session. Maps to config.memory_extraction_config.events.tags in the API.
     # None means no session default; a commit may still override per-call.
     event_search_tags: Optional[List[str]] = None
+    # Optional project control-plane ownership labels. Together they are the
+    # authoritative binding; the SQL/JSON projection is only a query index.
+    project_id: Optional[str] = None
+    module_id: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         data = {
@@ -419,6 +438,8 @@ class SessionMeta:
             "last_message_at": self.last_message_at,
             "last_auto_commit_at": self.last_auto_commit_at,
             "last_idle_commit_accepted_at": self.last_idle_commit_accepted_at,
+            "project_id": self.project_id,
+            "module_id": self.module_id,
         }
         if self.total_message_count is not None:
             data["total_message_count"] = self.total_message_count
@@ -475,6 +496,8 @@ class SessionMeta:
             last_auto_commit_at=data.get("last_auto_commit_at", ""),
             last_idle_commit_accepted_at=data.get("last_idle_commit_accepted_at", ""),
             event_search_tags=data.get("event_search_tags"),
+            project_id=data.get("project_id"),
+            module_id=data.get("module_id"),
         )
 
 
@@ -888,6 +911,31 @@ class Session:
                     existing.update(auto_commit_policy)
                     self._meta.auto_commit_policy = AutoCommitPolicy.from_dict(existing).to_dict()
             await self._save_meta(lease_ref=lease)
+
+    async def bind_project(self, project_id: str, module_id: str) -> None:
+        """Bind a legacy/unbound session once, with compare-and-set semantics."""
+        from openviking_cli.exceptions import ConflictError
+
+        async with self._state_lock(".meta.json") as lease:
+            await self._load_meta()
+            current_project = self._meta.project_id
+            current_module = self._meta.module_id
+            if current_project:
+                if current_project != project_id:
+                    raise ConflictError(
+                        "A session cannot be rebound to another project",
+                        details={"code": "SESSION_PROJECT_IMMUTABLE"},
+                    )
+                if current_module != module_id:
+                    raise ConflictError(
+                        "Use the project-binding endpoint to change a session module",
+                        details={"code": "SESSION_MODULE_BINDING_CONFLICT"},
+                    )
+                return
+            self._meta.project_id = project_id
+            self._meta.module_id = module_id
+            await self._save_meta(lease_ref=lease)
+            self._loaded = True
 
     async def update_event_search_tags(self, event_search_tags: List[str]) -> None:
         """Update event-memory default tags."""
@@ -1627,8 +1675,10 @@ class Session:
             ):
                 self._meta.memory_policy = in_memory_default_memory_policy
 
-            effective_event_tags = _resolve_event_search_tags(
-                event_tags, self._meta.event_search_tags
+            effective_event_tags = _with_project_source_tags(
+                _resolve_event_search_tags(event_tags, self._meta.event_search_tags),
+                self._meta.project_id,
+                self._meta.module_id,
             )
 
             # keep_recent_count controls how many live messages survive this

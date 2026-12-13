@@ -484,6 +484,50 @@ class AccountStoreConfig(BaseModel):
         return normalized
 
 
+class ProjectGitConfig(BaseModel):
+    """Managed server-side Git mirror limits and transport policy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    workspace_root: str = ""
+    allowed_protocols: List[Literal["https"]] = Field(default_factory=lambda: ["https"])
+    allowed_hosts: List[str] = Field(default_factory=list)
+    allow_private_hosts: bool = False
+    clone_timeout_seconds: int = Field(default=300, gt=0)
+    pull_timeout_seconds: int = Field(default=120, gt=0)
+    max_repository_bytes: int = Field(default=512 * 1024 * 1024, gt=0)
+    max_concurrent_jobs: int = Field(default=2, ge=1, le=32)
+
+
+class ProjectManifestConfig(BaseModel):
+    """Project file-manifest ingestion limits."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_files_per_snapshot: int = Field(default=5000, ge=1, le=1_000_000)
+    local_snapshot_versions: int = Field(default=5, ge=1, le=100)
+
+
+class ProjectDistillConfig(BaseModel):
+    """Manual session summarization/distillation limits."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_sessions_per_task: int = Field(default=10, ge=1, le=100)
+    max_input_chars: int = Field(default=200_000, ge=1000)
+
+
+class ProjectManagementConfig(BaseModel):
+    """Opt-in project control plane. Disabled keeps legacy APIs independent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    git: ProjectGitConfig = Field(default_factory=ProjectGitConfig)
+    manifest: ProjectManifestConfig = Field(default_factory=ProjectManifestConfig)
+    distill: ProjectDistillConfig = Field(default_factory=ProjectDistillConfig)
+
+
 class ServerConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int = 1933
@@ -530,6 +574,7 @@ class ServerConfig(BaseModel):
     # Poll interval; each check only stats registry files and reads fully on change.
     api_key_watch_interval_seconds: float = 30.0
     account_store: AccountStoreConfig = Field(default_factory=AccountStoreConfig)
+    project_management: ProjectManagementConfig = Field(default_factory=ProjectManagementConfig)
     # Trusted-mode identity registration is batched in memory; 0 disables it.
     trusted_identity_flush_interval_seconds: float = Field(300.0, ge=0)
     trusted_identity_pending_max_size: int = Field(10_000, gt=0)

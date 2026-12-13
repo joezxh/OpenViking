@@ -47,6 +47,10 @@ from openviking.server.routers import (
     openviking_assets_router,
     pack_router,
     privacy_configs_router,
+    project_distill_router,
+    project_knowledge_router,
+    project_repositories_router,
+    projects_router,
     resources_router,
     rules_router,
     search_router,
@@ -318,6 +322,12 @@ def create_app(
     @app.exception_handler(OpenVikingError)
     async def openviking_error_handler(request: Request, exc: OpenVikingError):
         http_status = ERROR_CODE_TO_HTTP_STATUS.get(exc.code, 500)
+        # Project Git/manifest domain errors carry precise HTTP hints for
+        # conditions absent from the legacy error-code table (412/413/etc.).
+        # Only opt-in exceptions use this path; standard errors keep their map.
+        explicit_status = getattr(exc, "status_code", None)
+        if explicit_status is not None and exc.code not in ERROR_CODE_TO_HTTP_STATUS:
+            http_status = int(explicit_status)
         capture_public_http_error(code=exc.code, message=exc.message, details=exc.details)
         return JSONResponse(
             status_code=http_status,
@@ -453,6 +463,10 @@ def create_app(
     app.include_router(console_router)
     app.include_router(search_router)
     app.include_router(privacy_configs_router)
+    app.include_router(projects_router)
+    app.include_router(project_knowledge_router)
+    app.include_router(project_repositories_router)
+    app.include_router(project_distill_router)
     app.include_router(skills_router)
     app.include_router(sessions_router)
     app.include_router(snapshot_router)

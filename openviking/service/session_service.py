@@ -277,6 +277,8 @@ class SessionService:
         auto_commit_policy: Optional[Dict[str, Any]] = None,
         update_auto_commit_policy: bool = False,
         event_tags: Optional[List[str]] = None,
+        project_id: Optional[str] = None,
+        module_id: Optional[str] = None,
     ) -> Session:
         """Create a session and persist its root path.
 
@@ -318,6 +320,9 @@ class SessionService:
                     event_tags,
                     discard_invalid=True,
                 )
+            if project_id is not None or module_id is not None:
+                session.meta.project_id = project_id
+                session.meta.module_id = module_id
             created = await session.ensure_exists()
             if session_id and not created:
                 raise AlreadyExistsError(f"Session '{session_id}' already exists")

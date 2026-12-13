@@ -1166,6 +1166,112 @@ async def test_add_message_request_persists_peer_id(app, client, monkeypatch):
     assert message["parts"] == [{"type": "text", "text": "hello trusted"}]
 
 
+async def test_project_binding_legacy_session_messages(client, app, service):
+    from types import SimpleNamespace
+
+    from openviking.server.projects.dependencies import get_optional_project_service
+
+    class FakeProjects:
+        class Store:
+            def __init__(self):
+                self.records = {}
+
+            async def upsert_session_binding(self, account_id, record):
+                self.records[record.session_id] = record
+
+            async def get_session_binding(self, account_id, session_id):
+                return self.records.get(session_id)
+
+            async def delete_session_binding(self, account_id, session_id):
+                self.records.pop(session_id, None)
+
+        def __init__(self):
+            self.store = self.Store()
+
+        async def validate_binding(self, actor, project_id, module_id):
+            assert (project_id, module_id) == ("p1", "mod1")
+
+    projects = FakeProjects()
+    app.state.config = SimpleNamespace(project_management=SimpleNamespace(enabled=True))
+    app.dependency_overrides[get_optional_project_service] = lambda: projects
+    try:
+        created = await client.post("/api/v1/sessions", json={})
+        session_id = created.json()["result"]["session_id"]
+        assert created.json()["result"]["project_id"] is None
+
+        # Old clients may omit binding fields after the session is bound.
+        first = await client.post(
+            f"/api/v1/sessions/{session_id}/messages",
+            json={
+                **_message_request("user", content="first"),
+                "project_id": "p1",
+                "module_id": "mod1",
+            },
+        )
+        assert first.status_code == 200, first.text
+        second = await client.post(
+            f"/api/v1/sessions/{session_id}/messages",
+            json=_message_request("assistant", content="legacy follow-up"),
+        )
+        assert second.status_code == 200, second.text
+        detail = (await client.get(f"/api/v1/sessions/{session_id}")).json()["result"]
+        assert (detail["project_id"], detail["module_id"]) == ("p1", "mod1")
+        listed = (await client.get("/api/v1/sessions")).json()["result"]
+        assert listed[0]["project_id"] == "p1"
+
+        conflict = await client.post(
+            f"/api/v1/sessions/{session_id}/messages",
+            json={
+                **_message_request("user", content="wrong project"),
+                "project_id": "p2",
+                "module_id": "mod1",
+            },
+        )
+        assert conflict.status_code == 409
+
+        unbound_id = "batch-binding-validation"
+        bad_batch = await client.post(
+            f"/api/v1/sessions/{unbound_id}/messages/batch",
+            json={
+                "messages": [
+                    {
+                        **_message_request("user", content="a"),
+                        "project_id": "p1",
+                        "module_id": "mod1",
+                    },
+                    {
+                        **_message_request("assistant", content="b"),
+                        "project_id": "p2",
+                        "module_id": "mod1",
+                    },
+                ]
+            },
+        )
+        assert bad_batch.status_code == 409
+        assert not await service.sessions.session(
+            RequestContext(user=UserIdentifier.the_default_user(), role=Role.ROOT),
+            unbound_id,
+        ).exists()
+
+        auto_id = "auto-created-bound-session"
+        auto = await client.post(
+            f"/api/v1/sessions/{auto_id}/messages",
+            json={
+                **_message_request("user", content="auto"),
+                "project_id": "p1",
+                "module_id": "mod1",
+            },
+        )
+        assert auto.status_code == 200, auto.text
+        persisted = await service.sessions.get(
+            auto_id,
+            RequestContext(user=UserIdentifier.the_default_user(), role=Role.ROOT),
+        )
+        assert (persisted.meta.project_id, persisted.meta.module_id) == ("p1", "mod1")
+    finally:
+        app.dependency_overrides.pop(get_optional_project_service, None)
+
+
 async def test_add_message_persistence_regression(client: httpx.AsyncClient, service):
     """Regression: message payload must persist as valid parts across loads."""
     create_resp = await client.post("/api/v1/sessions", json={})

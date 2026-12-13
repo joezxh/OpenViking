@@ -72,6 +72,8 @@ class ServerRuntime:
     async def wire(self) -> None:
         """Wire host account capabilities and whole deletion before recovery."""
         await initialize_auth_plugin(self.app, self.service, self.config)
+        if self.config.project_management.enabled:
+            await self._wire_project_account_store()
         self.service.wire_runtime(self.app.state.api_key_manager)
         self.app.state.ttl_adapter = self.service.ttl_adapter
         self._mount_ttl_routes()
@@ -86,6 +88,33 @@ class ServerRuntime:
             gateway_app=self.app.state.gateway_app,
             require_registered_identity=self.config.get_effective_auth_mode() == "api_key",
         )
+
+    async def _wire_project_account_store(self) -> None:
+        """Ensure group membership exists in every auth mode, including dev."""
+        manager = getattr(self.app.state, "api_key_manager", None)
+        existing = getattr(manager, "_store", None)
+        if existing is not None:
+            self.app.state.project_account_store = existing
+            return
+
+        from openviking.server.store_assembly import build_account_store
+        from openviking_cli.utils.config import get_openviking_config
+
+        ov_config = get_openviking_config()
+        account_store = build_account_store(
+            viking_fs=self.service.viking_fs,
+            api_key_hashing_enabled=self.config.api_key_hashing_enabled,
+            service_name=self.app.state.service_name,
+            account_store_provider=self.config.account_store.provider,
+            account_store_params=self.config.account_store.params,
+            account_store_watch_enabled=False,
+            bootstrap_default_account=bool(ov_config.vlm and ov_config.embedding),
+        )
+        load = getattr(account_store, "load", None)
+        if load is not None:
+            await load()
+        self.app.state.project_account_store = account_store
+        self._stack.push_async_callback(account_store.close)
 
     async def start(self, bot_gateway_token: str) -> None:
         from openviking.server.temp_upload_store import TempUploadStore

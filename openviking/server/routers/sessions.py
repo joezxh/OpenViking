@@ -15,6 +15,7 @@ from openviking.server.auth import get_session_request_context
 from openviking.server.dependencies import get_service
 from openviking.server.identity import RequestContext
 from openviking.server.models import Response
+from openviking.server.projects.dependencies import get_optional_project_service
 from openviking.server.responses import error_response
 from openviking.server.telemetry import run_operation
 from openviking.session import history
@@ -153,6 +154,8 @@ class AddMessageRequest(BaseModel):
     ] = None
     source_message_ids: Optional[List[str]] = None
     interrupted: bool = False
+    project_id: Optional[str] = None
+    module_id: Optional[str] = None
     telemetry: TelemetryRequest = False
 
     @field_validator("peer_id")
@@ -181,6 +184,8 @@ class CreateSessionRequest(BaseModel):
     memory_policy: Optional[Dict[str, Any]] = None
     auto_commit_policy: Optional[AutoCommitPolicyRequest] = None
     memory_extraction_config: Optional[MemoryExtractionConfigRequest] = None
+    project_id: Optional[str] = None
+    module_id: Optional[str] = None
     telemetry: TelemetryRequest = False
 
 
@@ -301,6 +306,7 @@ def _to_jsonable(value: Any) -> Any:
 async def create_session(
     request: CreateSessionRequest = Body(default_factory=CreateSessionRequest),
     _ctx: RequestContext = Depends(get_session_request_context),
+    projects: Any = Depends(get_optional_project_service),
 ):
     """Create a new session.
 
@@ -315,6 +321,20 @@ async def create_session(
         auto_commit_policy_payload = request.auto_commit_policy.model_dump(exclude_none=True)
 
     event_tags = _event_tags_from_extraction_config(request.memory_extraction_config)
+    from openviking.server.projects.session_bindings import (
+        actor_from_context,
+        upsert_projection,
+        validate_pair,
+    )
+
+    has_binding = validate_pair(request.project_id, request.module_id)
+    actor = actor_from_context(_ctx)
+    if has_binding:
+        if projects is None:
+            from openviking_cli.exceptions import UnavailableError
+
+            raise UnavailableError("project_management", "disabled")
+        await projects.validate_binding(actor, request.project_id, request.module_id)
 
     async def _create() -> dict[str, Any]:
         session = await service.sessions.create(
@@ -324,10 +344,17 @@ async def create_session(
             auto_commit_policy=auto_commit_policy_payload,
             update_auto_commit_policy=update_auto_commit_policy,
             event_tags=event_tags,
+            project_id=request.project_id if has_binding else None,
+            module_id=request.module_id if has_binding else None,
         )
+        if has_binding:
+            session._project_binding_store = projects.store
+            await upsert_projection(actor, session, last_message=False)
         return {
             "session_id": session.session_id,
             "uri": session.uri,
+            "project_id": session.meta.project_id,
+            "module_id": session.meta.module_id,
             "user": session.user.to_dict(),
             "auto_commit_policy": service.sessions.effective_auto_commit_policy(session),
             "memory_extraction_config": service.sessions.effective_memory_extraction_config(
@@ -346,10 +373,28 @@ async def create_session(
 @router.get("")
 async def list_sessions(
     _ctx: RequestContext = Depends(get_session_request_context),
+    projects: Any = Depends(get_optional_project_service),
 ):
-    """List all sessions."""
+    """List all sessions for the current user, with nullable project labels."""
     service = get_service()
     result = await service.sessions.sessions(_ctx)
+    if isinstance(result, dict):
+        items = result.get("items", [])
+    else:
+        items = result
+    for item in items:
+        item.setdefault("project_id", None)
+        item.setdefault("module_id", None)
+        if projects is None or not item.get("session_id"):
+            continue
+        try:
+            binding = await projects.store.get_session_binding(_ctx.account_id, item["session_id"])
+        except Exception:
+            # Projection is rebuildable and must not break legacy listing.
+            continue
+        if binding is not None:
+            item["project_id"] = binding.project_id
+            item["module_id"] = binding.module_id
     return Response(status="ok", result=result)
 
 
@@ -418,6 +463,8 @@ async def get_session(
     except NotFoundError:
         return error_response("NOT_FOUND", f"Session {session_id} not found")
     result = session.meta.to_dict()
+    result.setdefault("project_id", None)
+    result.setdefault("module_id", None)
     result["uri"] = session.uri
     result["user"] = session.user.to_dict()
     result["pending_tokens"] = int(session.meta.pending_tokens or 0)
@@ -426,6 +473,49 @@ async def get_session(
     result["memory_extraction_config"] = service.sessions.effective_memory_extraction_config(
         session
     )
+    return Response(status="ok", result=result)
+
+
+class ProjectBindingRequest(BaseModel):
+    """Request body for changing a session's module within its project."""
+
+    model_config = {"extra": "forbid"}
+
+    module_id: str = Field(min_length=1, max_length=128)
+
+
+@router.get("/{session_id}/project-binding")
+async def get_project_binding(
+    session_id: str = Path(..., description="Session ID"),
+    _ctx: RequestContext = Depends(get_session_request_context),
+    projects: Any = Depends(get_optional_project_service),
+):
+    if projects is None:
+        from openviking_cli.exceptions import UnavailableError
+
+        raise UnavailableError("project_management", "disabled")
+    from openviking.server.projects.session_bindings import actor_from_context, binding_view
+
+    session = await get_service().sessions.open(session_id, _ctx, auto_create=False)
+    result = await binding_view(projects, actor_from_context(_ctx), session)
+    return Response(status="ok", result=result)
+
+
+@router.put("/{session_id}/project-binding")
+async def update_project_binding(
+    request: ProjectBindingRequest,
+    session_id: str = Path(..., description="Session ID"),
+    _ctx: RequestContext = Depends(get_session_request_context),
+    projects: Any = Depends(get_optional_project_service),
+):
+    if projects is None:
+        from openviking_cli.exceptions import UnavailableError
+
+        raise UnavailableError("project_management", "disabled")
+    from openviking.server.projects.session_bindings import actor_from_context, change_module
+
+    session = await get_service().sessions.open(session_id, _ctx, auto_create=False)
+    result = await change_module(projects, actor_from_context(_ctx), session, request.module_id)
     return Response(status="ok", result=result)
 
 
@@ -599,10 +689,18 @@ async def get_session_archive(
 async def delete_session(
     session_id: str = Path(..., description="Session ID"),
     _ctx: RequestContext = Depends(get_session_request_context),
+    projects: Any = Depends(get_optional_project_service),
 ):
-    """Delete a session."""
+    """Delete a session and its rebuildable project-query projection."""
     service = get_service()
     await service.sessions.delete(session_id, _ctx)
+    if projects is not None:
+        delete_projection = getattr(projects.store, "delete_session_binding", None)
+        if delete_projection is not None:
+            try:
+                await delete_projection(_ctx.account_id, session_id)
+            except Exception:
+                logger.warning("Failed to delete project session projection", exc_info=True)
     return Response(status="ok", result={"session_id": session_id})
 
 
@@ -831,6 +929,7 @@ async def add_message(
     request: AddMessageRequest,
     session_id: str = Path(..., description="Session ID"),
     _ctx: RequestContext = Depends(get_session_request_context),
+    projects: Any = Depends(get_optional_project_service),
 ):
     """Add a message to a session.
 
@@ -851,7 +950,25 @@ async def add_message(
 
     async def _add() -> dict[str, Any]:
         parts = _resolve_message_parts(request, _ctx)
-        session = await service.sessions.open(session_id, _ctx, auto_create=True)
+        from openviking.server.projects.session_bindings import (
+            actor_from_context,
+            ensure_message_binding,
+            upsert_projection,
+        )
+
+        session = service.sessions.session(_ctx, session_id)
+        session_existed = await session.exists()
+        if not session_existed:
+            session.meta.auto_commit_policy = service.sessions._new_session_auto_commit_policy()
+            await session.ensure_exists()
+        actor = actor_from_context(_ctx)
+        await ensure_message_binding(
+            projects,
+            actor,
+            session,
+            request.project_id,
+            request.module_id,
+        )
 
         specs = [
             {
@@ -870,6 +987,9 @@ async def add_message(
             await add_many_async(specs)
         else:
             session.add_messages(specs)
+        if session.meta.project_id and projects is not None:
+            session._project_binding_store = projects.store
+            await upsert_projection(actor, session, last_message=True)
         await service.sessions.maybe_schedule_auto_commit(
             session_id,
             _ctx,
@@ -897,6 +1017,7 @@ async def batch_add_messages(
     request: BatchAddMessageRequest,
     session_id: str = Path(..., description="Session ID"),
     _ctx: RequestContext = Depends(get_session_request_context),
+    projects: Any = Depends(get_optional_project_service),
 ):
     """Add multiple messages to a session in a single request.
 
@@ -906,6 +1027,40 @@ async def batch_add_messages(
     service = get_service()
 
     async def _batch_add() -> dict[str, Any]:
+        from openviking.server.projects.session_bindings import (
+            actor_from_context,
+            ensure_message_binding,
+            upsert_projection,
+            validate_pair,
+        )
+        from openviking_cli.exceptions import ConflictError
+
+        binding_pairs = set()
+        for msg_request in request.messages:
+            if msg_request.project_id is not None or msg_request.module_id is not None:
+                validate_pair(msg_request.project_id, msg_request.module_id)
+                binding_pairs.add((msg_request.project_id, msg_request.module_id))
+        if len(binding_pairs) > 1:
+            raise ConflictError(
+                "A message batch must use one consistent project/module binding",
+                details={"code": "SESSION_BATCH_BINDING_CONFLICT"},
+            )
+
+        session = service.sessions.session(_ctx, session_id)
+        session_existed = await session.exists()
+        if not session_existed:
+            session.meta.auto_commit_policy = service.sessions._new_session_auto_commit_policy()
+            await session.ensure_exists()
+        actor = actor_from_context(_ctx)
+        batch_project, batch_module = next(iter(binding_pairs), (None, None))
+        if binding_pairs:
+            await ensure_message_binding(
+                projects,
+                actor,
+                session,
+                batch_project,
+                batch_module,
+            )
         specs = []
         for msg_request in request.messages:
             parts = _resolve_message_parts(msg_request, _ctx)
@@ -921,12 +1076,14 @@ async def batch_add_messages(
                     "source_message_ids": msg_request.source_message_ids,
                 }
             )
-        session = await service.sessions.open(session_id, _ctx, auto_create=True)
         add_many_async = getattr(session, "add_messages_async", None)
         if callable(add_many_async):
             msgs = await add_many_async(specs)
         else:
             msgs = session.add_messages(specs)
+        if session.meta.project_id and projects is not None:
+            session._project_binding_store = projects.store
+            await upsert_projection(actor, session, last_message=True)
         await service.sessions.maybe_schedule_auto_commit(
             session_id,
             _ctx,

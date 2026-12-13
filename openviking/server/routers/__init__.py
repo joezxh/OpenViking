@@ -18,6 +18,10 @@ from openviking.server.routers.observer import router as observer_router
 from openviking.server.routers.openviking_assets import router as openviking_assets_router
 from openviking.server.routers.pack import router as pack_router
 from openviking.server.routers.privacy_configs import router as privacy_configs_router
+from openviking.server.routers.project_distill import router as project_distill_router
+from openviking.server.routers.project_knowledge import router as project_knowledge_router
+from openviking.server.routers.project_repositories import router as project_repositories_router
+from openviking.server.routers.projects import router as projects_router
 from openviking.server.routers.resources import router as resources_router
 from openviking.server.routers.rules import router as rules_router
 from openviking.server.routers.search import router as search_router
@@ -51,6 +55,10 @@ __all__ = [
     "stats_router",
     "pack_router",
     "privacy_configs_router",
+    "projects_router",
+    "project_knowledge_router",
+    "project_repositories_router",
+    "project_distill_router",
     "debug_router",
     "mcps_router",
     "metrics_router",

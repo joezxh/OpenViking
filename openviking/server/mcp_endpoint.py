@@ -824,6 +824,60 @@ async def find(
     return await _format_search_result(result, service=service, ctx=ctx, read_content=read_content)
 
 
+@_mcp_error_results()
+@mcp.tool(annotations=_READ_ONLY_TOOL_ANNOTATIONS)
+async def search_project_knowledge(
+    context: Context,
+    query: str,
+    project_id: str = "",
+    module_id: str = "",
+    scopes: Optional[List[str]] = None,
+    areas: Optional[List[str]] = None,
+    tags: Optional[List[str]] = None,
+    limit: Annotated[int, Field(ge=1, le=50)] = 10,
+    min_score: Optional[float] = None,
+    read_content: bool = False,
+) -> dict[str, Any]:
+    """Search explicitly selected project and/or account-shared knowledge.
+
+    This is separate from personal-memory recall. Project scope requires
+    project_id; shared-only search follows the caller's existing shared URI
+    ACLs. Results include scope, owner attribution and source metadata. The
+    project management feature must be enabled on the server.
+    """
+    from openviking.server.projects.dependencies import (
+        get_project_store,
+        project_management_enabled,
+    )
+    from openviking.server.projects.knowledge_service import ProjectKnowledgeService
+    from openviking_cli.exceptions import UnavailableError
+
+    request = getattr(context.request_context, "request", None)
+    if request is None or not project_management_enabled(request):
+        raise UnavailableError("project_management", "disabled")
+    ctx = _get_ctx()
+    service = get_service()
+    knowledge = ProjectKnowledgeService(
+        store=get_project_store(request),
+        search=service.search,
+        fs=service.fs,
+        sessions=service.sessions,
+        grant_acl=service.fs.grant_acl,
+    )
+    return await knowledge.search(
+        ctx,
+        query=query,
+        project_id=project_id or None,
+        module_id=module_id or None,
+        scopes=scopes,
+        areas=areas,
+        tags=tags,
+        limit=limit,
+        score_threshold=min_score,
+        read_content=read_content,
+    )
+
+
 # This tool exposes two of the router's context-only fields as a pair each, so a caller
 # that sets either half has set the field the router names.
 _MCP_CONTEXT_ONLY_ALIASES = {
