@@ -67,6 +67,14 @@ curl http://127.0.0.1:1933/bot/v1/health
 
 当前 Vitest/jsdom 组合在 Node.js 26 下可能出现 `localStorage` 测试错误。遇到该问题时，请切换到 Node.js 22.x，并在 `web-studio/` 目录运行 `npm ci && npm test`。
 
+Web Studio 依赖 `../frontend` 下的 `@openviking/react` 包。`npm run dev` 和 `npm run build` 都会先执行 `npm run build:ui`，因此 frontend 包必须可安装。首次开发前先执行：
+
+```bash
+npm --prefix ../frontend ci
+```
+
+然后启动 Studio：
+
 ```bash
 cd web-studio
 npm install
@@ -114,16 +122,19 @@ VITE_OV_BASE_URL=http://127.0.0.1:1933 npm run dev
 
 ## 常用命令
 
+所有 dev 和 build 脚本都会先执行 `npm run build:ui`，构建 `../frontend` 下的 `@openviking/react` 包。开始前确保该包可以安装（`npm --prefix ../frontend ci`）。
+
 | 命令                        | 用途                                            |
 | --------------------------- | ----------------------------------------------- |
-| `npm run dev`               | 启动 Vite 开发服务器，端口 3000。               |
-| `npm run build`             | 构建静态生产产物到 `dist/`。                    |
+| `npm run dev`               | 通过 `script/dev-with-ui.mjs` 启动开发服务器，端口 3000。运行前自动执行 `build:ui`。 |
+| `npm run build`             | 构建静态生产产物到 `dist/`，Node 堆扩大到 8 GB；运行前自动执行 `build:ui`、ESLint 和 `test:i18n`。 |
 | `npm run preview`           | 本地预览 `dist/` 构建产物。                     |
-| `npm run lint`              | 运行当前业务代码范围的 ESLint。                 |
+| `npm run lint`              | 运行当前业务代码范围（`src/`，排除生成代码）的 ESLint。 |
 | `npm run format`            | 用 Prettier 检查格式。                          |
 | `npm run check`             | 运行 Prettier 写入和 ESLint 自动修复。          |
-| `npm run test`              | 运行 Vitest。                                   |
-| `npm run gen-server-client` | 从服务端 OpenAPI 重新生成 `src/gen/ov-client`。 |
+| `npm run test`              | 运行完整 Vitest 测试套件。                      |
+| `npm run test:i18n`         | 仅运行 i18n 相关测试（`src/i18n` + 代码编辑器 + eslint-i18n 脚本）。 |
+| `npm run gen-server-client` | 从服务端 OpenAPI 重新生成 `src/gen/ov-client`。内部是 shell 脚本，Windows 用户需要 WSL 或 Git Bash。 |
 
 ## 生成的 OpenAPI Client
 
@@ -156,17 +167,21 @@ src/app/                 Application bootstrap, layouts, navigation and router b
 src/features/workbench/  User data pages and their components, hooks and models
 src/features/admin/      Account and service administration
 src/features/connection/ Connection profiles, credentials, identity and onboarding
+src/features/projects/  项目级知识搜索、模块树和成员管理
 src/features/resource-acl/ Resource permission management shared by both modes
 src/features/oauth/      Authorization and cross-device verification
 src/routes/              Thin TanStack Router declarations; stable public URLs
 src/shared/              Base UI, transport, pure models and utilities
-src/gen/ov-client/       Generated OpenAPI client
+src/gen/ov-client/       Generated OpenAPI client（不要手动修改）
 src/i18n/                Translation runtime and resources
 src/styles.css           Global styles and design tokens
+legacy/                  经典 UI 源码（新 UI 之前的版本），通过 `#legacy/*` 路径别名引用
+script/                  Dev/build 辅助脚本（dev-with-ui.mjs、gen-server-client.sh、eslint 检查）
+public/                  静态资源、PWA manifest 和 service worker
 types/ov-server/         Supplemental typed server-result subsets
 ```
 
-页面实现归属各自功能模块；路由只装配页面、校验查询参数和处理重定向。目录职责和依赖规则见[前端工程结构](./docs/frontend-structure.md)。用户可见文本遵循[国际化贡献指南](./CONTRIBUTING_CN.md)。
+页面实现归属各自功能模块；路由只装配页面、校验查询参数和处理重定向。`legacy/` 目录存放经典 Studio UI 的源码，可通过 prefixed 开关访问。目录职责和依赖规则见[前端工程结构](./docs/frontend-structure.md)。用户可见文本遵循[国际化贡献指南](./CONTRIBUTING_CN.md)。
 
 ## 部署
 
@@ -352,7 +367,7 @@ server {
 官方 OpenViking 镜像可以作为 API server 依赖：
 
 ```bash
-# 推荐优先使用 ghcr.io；如果访问有问题，可改用 openviking-cn-beijing.cr.volces.com/volcengine/openviking:latest
+# ghcr.io 是上游镜像源；中国大陆用户推荐使用火山引擎镜像仓库加速拉取
 docker run -d \
   --name openviking \
   -p 1933:1933 \
@@ -360,6 +375,7 @@ docker run -d \
   -v ~/.openviking:/app/.openviking \
   --restart unless-stopped \
   ghcr.io/volcengine/openviking:latest
+# 中国大陆替代源：openviking-cn-beijing.cr.volces.com/volcengine/openviking:latest
 ```
 
 官方镜像默认会启动 VikingBot。用于 Web Studio 会话页时，不要传 `--without-bot`，也不要设置 `OPENVIKING_WITH_BOT=0`。

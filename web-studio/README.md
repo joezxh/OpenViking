@@ -67,6 +67,14 @@ Use Node.js 22.x for local development, builds, and tests, matching the Studio b
 
 With the current Vitest/jsdom versions, Node.js 26 can cause `localStorage` errors during tests. If this occurs, switch to Node.js 22.x and run `npm ci && npm test` in `web-studio/`.
 
+Web Studio depends on `@openviking/react` from `../frontend`. `npm run dev` and `npm run build` both trigger `npm run build:ui` first, so the frontend package must be installable. Set it up once:
+
+```bash
+npm --prefix ../frontend ci
+```
+
+Then start the Studio:
+
 ```bash
 cd web-studio
 npm install
@@ -114,16 +122,19 @@ For production or multi-tenant deployments, configure a real `server.root_api_ke
 
 ## Commands
 
+All dev and build scripts first run `npm run build:ui`, which builds `@openviking/react` from `../frontend`. Make sure that package is installable (`npm --prefix ../frontend ci`) before starting work.
+
 | Command                     | Purpose                                             |
 | --------------------------- | --------------------------------------------------- |
-| `npm run dev`               | Start the Vite dev server on port 3000.             |
-| `npm run build`             | Build the static production bundle into `dist/`.    |
+| `npm run dev`               | Start the dev server on port 3000 via `script/dev-with-ui.mjs`. Runs `build:ui` first. |
+| `npm run build`             | Build the static production bundle into `dist/`. Increases Node heap to 8 GB and runs `build:ui`, ESLint, and `test:i18n` first. |
 | `npm run preview`           | Preview the built `dist/` bundle locally.           |
-| `npm run lint`              | Run ESLint for the current business-code scope.     |
+| `npm run lint`              | Run ESLint for `src/`, excluding generated code.    |
 | `npm run format`            | Check formatting with Prettier.                     |
 | `npm run check`             | Run Prettier write mode and ESLint autofix.         |
-| `npm run test`              | Run Vitest.                                         |
-| `npm run gen-server-client` | Regenerate `src/gen/ov-client` from server OpenAPI. |
+| `npm run test`              | Run the full Vitest suite.                          |
+| `npm run test:i18n`         | Run i18n-focused tests (`src/i18n` + code editor + eslint-i18n scripts). |
+| `npm run gen-server-client` | Regenerate `src/gen/ov-client` from server OpenAPI. Runs a shell script — on Windows, use WSL or Git Bash. |
 
 ## Generated OpenAPI Client
 
@@ -156,17 +167,21 @@ src/app/                 Application bootstrap, layouts, navigation and router b
 src/features/workbench/  User data pages and their components, hooks and models
 src/features/admin/      Account and service administration
 src/features/connection/ Connection profiles, credentials, identity and onboarding
+src/features/projects/  Project-level knowledge search, module tree, and member management
 src/features/resource-acl/ Resource permission management shared by both modes
 src/features/oauth/      Authorization and cross-device verification
 src/routes/              Thin TanStack Router declarations; stable public URLs
 src/shared/              Base UI, transport, pure models and utilities
-src/gen/ov-client/       Generated OpenAPI client
+src/gen/ov-client/       Generated OpenAPI client (do not edit by hand)
 src/i18n/                Translation runtime and resources
 src/styles.css           Global styles and design tokens
+legacy/                  Classic UI source (pre-new-UI), referenced via `#legacy/*` path alias
+script/                  Dev/build helper scripts (dev-with-ui.mjs, gen-server-client.sh, eslint checks)
+public/                  Static assets, PWA manifest and service worker
 types/ov-server/         Supplemental typed server-result subsets
 ```
 
-Implementation belongs to its feature; routes only assemble pages, validate search parameters and redirect. See [frontend architecture](./docs/frontend-structure.md) for ownership and dependency rules. Follow the [internationalization guide](./CONTRIBUTING.md) for user-visible text.
+Implementation belongs to its feature; routes only assemble pages, validate search parameters and redirect. The `legacy/` tree holds the classic Studio UI still accessible via the prefixed switch. See [frontend architecture](./docs/frontend-structure.md) for ownership and dependency rules. Follow the [internationalization guide](./CONTRIBUTING.md) for user-visible text.
 
 ## Deployment
 
@@ -352,7 +367,7 @@ Do not set `VITE_OV_BASE_URL` to `https://ov.example.com/web-studio`. `/web-stud
 The official OpenViking image can be used as the API server dependency:
 
 ```bash
-# Prefer ghcr.io. If it is hard to reach, use openviking-cn-beijing.cr.volces.com/volcengine/openviking:latest
+# ghcr.io is the upstream source; in mainland China use the Volcengine registry mirror for faster pulls
 docker run -d \
   --name openviking \
   -p 1933:1933 \
@@ -360,6 +375,7 @@ docker run -d \
   -v ~/.openviking:/app/.openviking \
   --restart unless-stopped \
   ghcr.io/volcengine/openviking:latest
+# alternative for mainland China: openviking-cn-beijing.cr.volces.com/volcengine/openviking:latest
 ```
 
 The image starts VikingBot by default. Do not pass `--without-bot` and do not set `OPENVIKING_WITH_BOT=0` for a Web Studio deployment that needs sessions/chat.
