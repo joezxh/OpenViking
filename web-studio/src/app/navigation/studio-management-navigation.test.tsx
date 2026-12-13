@@ -29,6 +29,7 @@ it.each([false, true])(
         <StudioManagementNavigation
           pathname="/admin/users/groups"
           isRoot={isRoot}
+          showProjects={false}
         />
       </SidebarProvider>,
     )
@@ -59,6 +60,7 @@ it('highlights only server configuration in the Root group', () => {
       <StudioManagementNavigation
         pathname="/admin/configuration/server"
         isRoot
+        showProjects={false}
       />
     </SidebarProvider>,
   )
@@ -82,6 +84,7 @@ it('keeps gateway management in its Root group and highlights every gateway subp
         pathname="/admin/gateway/profiles/p1"
         isRoot
         showGateway
+        showProjects={false}
       />
     </SidebarProvider>,
   )
@@ -105,6 +108,7 @@ it('only shows Gateway management in local development', () => {
         showRootConfiguration={false}
         showGateway
         developmentMode
+        showProjects={false}
       />
     </SidebarProvider>,
   )
@@ -120,6 +124,7 @@ it('does not expose Gateway to an Account Admin even when the service supports i
         pathname="/admin/users"
         isRoot={false}
         showGateway
+        showProjects={false}
       />
     </SidebarProvider>,
   )

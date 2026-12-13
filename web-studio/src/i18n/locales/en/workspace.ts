@@ -11,6 +11,8 @@ const workspace = {
       userKeyUnavailable: 'No usable User API Key is available',
 
       spaces: 'Data spaces',
+      projects: 'Projects',
+      projectManagement: 'Project control plane',
       generalConfiguration: 'General configuration',
       modelConfiguration: 'Model configuration',
       accountAdminUnavailable:

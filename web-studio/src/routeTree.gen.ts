@@ -35,10 +35,12 @@ import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as VikingbotIndexRouteImport } from './routes/vikingbot/index'
 import { Route as SessionsIndexRouteImport } from './routes/sessions/index'
+import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
 import { Route as CompileIndexRouteImport } from './routes/compile/index'
 import { Route as AgentExperienceIndexRouteImport } from './routes/agent-experience/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as UsersSplatRouteImport } from './routes/users.$'
+import { Route as ProjectsProjectIdRouteImport } from './routes/projects/$projectId'
 import { Route as OauthVerifyRouteImport } from './routes/oauth/verify'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as GatewaySplatRouteImport } from './routes/gateway.$'
@@ -51,6 +53,7 @@ import { Route as AdminTasksRouteImport } from './routes/admin/tasks'
 import { Route as AdminSpacesRouteImport } from './routes/admin/spaces'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminRequestLogsRouteImport } from './routes/admin/request-logs'
+import { Route as AdminProjectsRouteImport } from './routes/admin/projects'
 import { Route as AdminMonitoringRouteImport } from './routes/admin/monitoring'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
 import { Route as AdminConfigurationRouteImport } from './routes/admin/configuration'
@@ -65,6 +68,7 @@ import { Route as CompileTasksTaskIdRouteImport } from './routes/compile/tasks/$
 import { Route as AdminUsersPermissionsRouteImport } from './routes/admin/users/permissions'
 import { Route as AdminUsersMemoryTemplatesRouteImport } from './routes/admin/users/memory-templates'
 import { Route as AdminUsersGroupsRouteImport } from './routes/admin/users/groups'
+import { Route as AdminProjectsProjectIdRouteImport } from './routes/admin/projects.$projectId'
 import { Route as AdminOauthVerifyRouteImport } from './routes/admin/oauth/verify'
 import { Route as AdminOauthConsentRouteImport } from './routes/admin/oauth/consent'
 import { Route as AdminGatewayRequestsRouteImport } from './routes/admin/gateway/requests'
@@ -208,6 +212,11 @@ const SessionsIndexRoute = SessionsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SessionsRouteRoute,
 } as any)
+const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompileIndexRoute = CompileIndexRouteImport.update({
   id: '/compile/',
   path: '/compile/',
@@ -227,6 +236,11 @@ const UsersSplatRoute = UsersSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => UsersRoute,
+} as any)
+const ProjectsProjectIdRoute = ProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const OauthVerifyRoute = OauthVerifyRouteImport.update({
   id: '/oauth/verify',
@@ -287,6 +301,11 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
 const AdminRequestLogsRoute = AdminRequestLogsRouteImport.update({
   id: '/request-logs',
   path: '/request-logs',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminProjectsRoute = AdminProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminMonitoringRoute = AdminMonitoringRouteImport.update({
@@ -360,6 +379,11 @@ const AdminUsersGroupsRoute = AdminUsersGroupsRouteImport.update({
   id: '/groups',
   path: '/groups',
   getParentRoute: () => AdminUsersRouteRoute,
+} as any)
+const AdminProjectsProjectIdRoute = AdminProjectsProjectIdRouteImport.update({
+  id: '/$projectId',
+  path: '/$projectId',
+  getParentRoute: () => AdminProjectsRoute,
 } as any)
 const AdminOauthVerifyRoute = AdminOauthVerifyRouteImport.update({
   id: '/oauth/verify',
@@ -458,6 +482,7 @@ export interface FileRoutesByFullPath {
   '/admin/configuration': typeof AdminConfigurationRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
+  '/admin/projects': typeof AdminProjectsRouteWithChildren
   '/admin/request-logs': typeof AdminRequestLogsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/spaces': typeof AdminSpacesRoute
@@ -470,10 +495,12 @@ export interface FileRoutesByFullPath {
   '/gateway/$': typeof GatewaySplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/verify': typeof OauthVerifyRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/users/$': typeof UsersSplatRoute
   '/admin/': typeof AdminIndexRoute
   '/agent-experience/': typeof AgentExperienceIndexRoute
   '/compile/': typeof CompileIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/sessions/': typeof SessionsIndexRoute
   '/vikingbot/': typeof VikingbotIndexRoute
   '/admin/configuration/server': typeof AdminConfigurationServerRoute
@@ -484,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/admin/gateway/requests': typeof AdminGatewayRequestsRoute
   '/admin/oauth/consent': typeof AdminOauthConsentRoute
   '/admin/oauth/verify': typeof AdminOauthVerifyRoute
+  '/admin/projects/$projectId': typeof AdminProjectsProjectIdRoute
   '/admin/users/groups': typeof AdminUsersGroupsRoute
   '/admin/users/memory-templates': typeof AdminUsersMemoryTemplatesRoute
   '/admin/users/permissions': typeof AdminUsersPermissionsRoute
@@ -521,6 +549,7 @@ export interface FileRoutesByTo {
   '/users': typeof UsersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
+  '/admin/projects': typeof AdminProjectsRouteWithChildren
   '/admin/request-logs': typeof AdminRequestLogsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/spaces': typeof AdminSpacesRoute
@@ -533,10 +562,12 @@ export interface FileRoutesByTo {
   '/gateway/$': typeof GatewaySplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/verify': typeof OauthVerifyRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/users/$': typeof UsersSplatRoute
   '/admin': typeof AdminIndexRoute
   '/agent-experience': typeof AgentExperienceIndexRoute
   '/compile': typeof CompileIndexRoute
+  '/projects': typeof ProjectsIndexRoute
   '/sessions': typeof SessionsIndexRoute
   '/vikingbot': typeof VikingbotIndexRoute
   '/admin/configuration/server': typeof AdminConfigurationServerRoute
@@ -547,6 +578,7 @@ export interface FileRoutesByTo {
   '/admin/gateway/requests': typeof AdminGatewayRequestsRoute
   '/admin/oauth/consent': typeof AdminOauthConsentRoute
   '/admin/oauth/verify': typeof AdminOauthVerifyRoute
+  '/admin/projects/$projectId': typeof AdminProjectsProjectIdRoute
   '/admin/users/groups': typeof AdminUsersGroupsRoute
   '/admin/users/memory-templates': typeof AdminUsersMemoryTemplatesRoute
   '/admin/users/permissions': typeof AdminUsersPermissionsRoute
@@ -592,6 +624,7 @@ export interface FileRoutesById {
   '/admin/configuration': typeof AdminConfigurationRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
+  '/admin/projects': typeof AdminProjectsRouteWithChildren
   '/admin/request-logs': typeof AdminRequestLogsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/spaces': typeof AdminSpacesRoute
@@ -604,10 +637,12 @@ export interface FileRoutesById {
   '/gateway/$': typeof GatewaySplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/verify': typeof OauthVerifyRoute
+  '/projects/$projectId': typeof ProjectsProjectIdRoute
   '/users/$': typeof UsersSplatRoute
   '/admin/': typeof AdminIndexRoute
   '/agent-experience/': typeof AgentExperienceIndexRoute
   '/compile/': typeof CompileIndexRoute
+  '/projects/': typeof ProjectsIndexRoute
   '/sessions/': typeof SessionsIndexRoute
   '/vikingbot/': typeof VikingbotIndexRoute
   '/admin/configuration/server': typeof AdminConfigurationServerRoute
@@ -618,6 +653,7 @@ export interface FileRoutesById {
   '/admin/gateway/requests': typeof AdminGatewayRequestsRoute
   '/admin/oauth/consent': typeof AdminOauthConsentRoute
   '/admin/oauth/verify': typeof AdminOauthVerifyRoute
+  '/admin/projects/$projectId': typeof AdminProjectsProjectIdRoute
   '/admin/users/groups': typeof AdminUsersGroupsRoute
   '/admin/users/memory-templates': typeof AdminUsersMemoryTemplatesRoute
   '/admin/users/permissions': typeof AdminUsersPermissionsRoute
@@ -664,6 +700,7 @@ export interface FileRouteTypes {
     | '/admin/configuration'
     | '/admin/dashboard'
     | '/admin/monitoring'
+    | '/admin/projects'
     | '/admin/request-logs'
     | '/admin/settings'
     | '/admin/spaces'
@@ -676,10 +713,12 @@ export interface FileRouteTypes {
     | '/gateway/$'
     | '/oauth/consent'
     | '/oauth/verify'
+    | '/projects/$projectId'
     | '/users/$'
     | '/admin/'
     | '/agent-experience/'
     | '/compile/'
+    | '/projects/'
     | '/sessions/'
     | '/vikingbot/'
     | '/admin/configuration/server'
@@ -690,6 +729,7 @@ export interface FileRouteTypes {
     | '/admin/gateway/requests'
     | '/admin/oauth/consent'
     | '/admin/oauth/verify'
+    | '/admin/projects/$projectId'
     | '/admin/users/groups'
     | '/admin/users/memory-templates'
     | '/admin/users/permissions'
@@ -727,6 +767,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/admin/dashboard'
     | '/admin/monitoring'
+    | '/admin/projects'
     | '/admin/request-logs'
     | '/admin/settings'
     | '/admin/spaces'
@@ -739,10 +780,12 @@ export interface FileRouteTypes {
     | '/gateway/$'
     | '/oauth/consent'
     | '/oauth/verify'
+    | '/projects/$projectId'
     | '/users/$'
     | '/admin'
     | '/agent-experience'
     | '/compile'
+    | '/projects'
     | '/sessions'
     | '/vikingbot'
     | '/admin/configuration/server'
@@ -753,6 +796,7 @@ export interface FileRouteTypes {
     | '/admin/gateway/requests'
     | '/admin/oauth/consent'
     | '/admin/oauth/verify'
+    | '/admin/projects/$projectId'
     | '/admin/users/groups'
     | '/admin/users/memory-templates'
     | '/admin/users/permissions'
@@ -797,6 +841,7 @@ export interface FileRouteTypes {
     | '/admin/configuration'
     | '/admin/dashboard'
     | '/admin/monitoring'
+    | '/admin/projects'
     | '/admin/request-logs'
     | '/admin/settings'
     | '/admin/spaces'
@@ -809,10 +854,12 @@ export interface FileRouteTypes {
     | '/gateway/$'
     | '/oauth/consent'
     | '/oauth/verify'
+    | '/projects/$projectId'
     | '/users/$'
     | '/admin/'
     | '/agent-experience/'
     | '/compile/'
+    | '/projects/'
     | '/sessions/'
     | '/vikingbot/'
     | '/admin/configuration/server'
@@ -823,6 +870,7 @@ export interface FileRouteTypes {
     | '/admin/gateway/requests'
     | '/admin/oauth/consent'
     | '/admin/oauth/verify'
+    | '/admin/projects/$projectId'
     | '/admin/users/groups'
     | '/admin/users/memory-templates'
     | '/admin/users/permissions'
@@ -869,7 +917,9 @@ export interface RootRouteChildren {
   ConnectionsUserKeyRoute: typeof ConnectionsUserKeyRoute
   OauthConsentRoute: typeof OauthConsentRoute
   OauthVerifyRoute: typeof OauthVerifyRoute
+  ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute
   CompileIndexRoute: typeof CompileIndexRoute
+  ProjectsIndexRoute: typeof ProjectsIndexRoute
   CompileTasksTaskIdRoute: typeof CompileTasksTaskIdRoute
 }
 
@@ -1057,6 +1107,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsIndexRouteImport
       parentRoute: typeof SessionsRouteRoute
     }
+    '/projects/': {
+      id: '/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ProjectsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/compile/': {
       id: '/compile/'
       path: '/compile'
@@ -1084,6 +1141,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/users/$'
       preLoaderRoute: typeof UsersSplatRouteImport
       parentRoute: typeof UsersRoute
+    }
+    '/projects/$projectId': {
+      id: '/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof ProjectsProjectIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/oauth/verify': {
       id: '/oauth/verify'
@@ -1167,6 +1231,13 @@ declare module '@tanstack/react-router' {
       path: '/request-logs'
       fullPath: '/admin/request-logs'
       preLoaderRoute: typeof AdminRequestLogsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/projects': {
+      id: '/admin/projects'
+      path: '/projects'
+      fullPath: '/admin/projects'
+      preLoaderRoute: typeof AdminProjectsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/monitoring': {
@@ -1266,6 +1337,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users/groups'
       preLoaderRoute: typeof AdminUsersGroupsRouteImport
       parentRoute: typeof AdminUsersRouteRoute
+    }
+    '/admin/projects/$projectId': {
+      id: '/admin/projects/$projectId'
+      path: '/$projectId'
+      fullPath: '/admin/projects/$projectId'
+      preLoaderRoute: typeof AdminProjectsProjectIdRouteImport
+      parentRoute: typeof AdminProjectsRoute
     }
     '/admin/oauth/verify': {
       id: '/admin/oauth/verify'
@@ -1410,12 +1488,25 @@ const AdminConfigurationRouteChildren: AdminConfigurationRouteChildren = {
 const AdminConfigurationRouteWithChildren =
   AdminConfigurationRoute._addFileChildren(AdminConfigurationRouteChildren)
 
+interface AdminProjectsRouteChildren {
+  AdminProjectsProjectIdRoute: typeof AdminProjectsProjectIdRoute
+}
+
+const AdminProjectsRouteChildren: AdminProjectsRouteChildren = {
+  AdminProjectsProjectIdRoute: AdminProjectsProjectIdRoute,
+}
+
+const AdminProjectsRouteWithChildren = AdminProjectsRoute._addFileChildren(
+  AdminProjectsRouteChildren,
+)
+
 interface AdminRouteRouteChildren {
   AdminGatewayRouteRoute: typeof AdminGatewayRouteRouteWithChildren
   AdminUsersRouteRoute: typeof AdminUsersRouteRouteWithChildren
   AdminConfigurationRoute: typeof AdminConfigurationRouteWithChildren
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminMonitoringRoute: typeof AdminMonitoringRoute
+  AdminProjectsRoute: typeof AdminProjectsRouteWithChildren
   AdminRequestLogsRoute: typeof AdminRequestLogsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminSpacesRoute: typeof AdminSpacesRoute
@@ -1435,6 +1526,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminConfigurationRoute: AdminConfigurationRouteWithChildren,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminMonitoringRoute: AdminMonitoringRoute,
+  AdminProjectsRoute: AdminProjectsRouteWithChildren,
   AdminRequestLogsRoute: AdminRequestLogsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminSpacesRoute: AdminSpacesRoute,
@@ -1541,7 +1633,9 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectionsUserKeyRoute: ConnectionsUserKeyRoute,
   OauthConsentRoute: OauthConsentRoute,
   OauthVerifyRoute: OauthVerifyRoute,
+  ProjectsProjectIdRoute: ProjectsProjectIdRoute,
   CompileIndexRoute: CompileIndexRoute,
+  ProjectsIndexRoute: ProjectsIndexRoute,
   CompileTasksTaskIdRoute: CompileTasksTaskIdRoute,
 }
 export const routeTree = rootRouteImport

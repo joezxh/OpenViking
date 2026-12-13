@@ -21,8 +21,10 @@ import {
   ScrollTextIcon,
   UsersIcon,
   WaypointsIcon,
+  FolderKanbanIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ProjectNavigationLink } from './project-navigation-link'
 
 export function StudioManagementNavigation({
   pathname,
@@ -33,6 +35,7 @@ export function StudioManagementNavigation({
   gatewayOnly = false,
   developmentMode = false,
   trustedMode = false,
+  showProjects = true,
 }: {
   pathname: string
   isRoot: boolean
@@ -42,6 +45,7 @@ export function StudioManagementNavigation({
   gatewayOnly?: boolean
   developmentMode?: boolean
   trustedMode?: boolean
+  showProjects?: boolean
 }) {
   const { t } = useTranslation('appShell')
   const groups = [
@@ -55,6 +59,16 @@ export function StudioManagementNavigation({
                 title: 'adminNavigation.dashboard',
                 icon: ChartPieIcon,
               },
+              ...(showProjects
+                ? ([
+                    {
+                      to: '/admin/projects',
+                      title: 'adminNavigation.projectManagement',
+                      icon: FolderKanbanIcon,
+                      projectFeature: true,
+                    },
+                  ] as const)
+                : []),
             ],
           },
           {
@@ -169,7 +183,17 @@ export function StudioManagementNavigation({
         </SidebarGroupLabel>
         <SidebarGroupContent>
           <SidebarMenu>
-            {items.map(({ to, title, icon: Icon }) => (
+            {items.map((item) => {
+              const { to, title, icon: Icon } = item
+              if ('projectFeature' in item) {
+                return (
+                  <ProjectNavigationLink
+                    key={to}
+                    active={current === to || current.startsWith(`${to}/`)}
+                  />
+                )
+              }
+              return (
               <SidebarMenuItem key={to}>
                 <SidebarMenuButton
                   render={<Link to={to} />}
@@ -193,7 +217,8 @@ export function StudioManagementNavigation({
                   </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            ))}
+              )
+            })}
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

@@ -11,6 +11,8 @@ const workspace = {
       userKeyUnavailable: '没有可用的 User API Key',
 
       spaces: '数据空间',
+      projects: '项目',
+      projectManagement: '项目控制面',
       generalConfiguration: '常规配置',
       modelConfiguration: '模型配置',
       accountAdminUnavailable:

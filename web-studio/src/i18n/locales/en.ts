@@ -5,6 +5,7 @@ import dataManagement from './en/data-management'
 import gateway from './en/gateway'
 import memoryTemplates from './en/memory-templates'
 import onboarding from './en/onboarding'
+import projects from './en/projects'
 import resources from './en/resources'
 import studio from './en/studio'
 import memoryPolicy from './en/user-memory-policy'
@@ -19,6 +20,7 @@ const en = {
   dataManagement,
   compile,
   vikingbot,
+  projects: projects.projects,
   ...workspace,
   ...resources,
   ...activity,
