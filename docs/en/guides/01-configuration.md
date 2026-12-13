@@ -2541,9 +2541,10 @@ separate table prefixes to isolate OpenViking clusters that share a database.
 For PostgreSQL Account Store, install `pip install 'openviking[postgres]'` and
 select the `postgres` provider. It connects through psycopg 3 and SQLAlchemy;
 Redis and pgvector are not required. Provision
-`openviking/server/account_stores/sql/postgres/init.sql`, then apply
-`openviking/server/account_stores/sql/changes/0002_user_frozen_files.sql` with
-your migration role before startup. Existing databases apply this migration once.
+`openviking/server/account_stores/sql/postgres/init.sql`, which already contains
+the complete structure including the `frozen_files` column, with your migration
+role before startup. Databases provisioned from an older init.sql apply
+`openviking/server/account_stores/sql/changes/0002_user_frozen_files.sql` once.
 The runtime never creates or migrates tables. Grant the runtime
 role schema `USAGE`, `SELECT, INSERT, UPDATE, DELETE` on the five `ov_accounts*`
 tables, and `USAGE, SELECT` on their three primary-key sequences. Table ownership

@@ -2480,9 +2480,10 @@ Provider 不会创建或迁移数据库表。启动服务前，应通过现有 D
 PostgreSQL Account Store 使用 `postgres` provider，安装 `pip install 'openviking[postgres]'`。
 它直接通过 psycopg 3 和 SQLAlchemy 连接 PostgreSQL，无需 Redis 或 pgvector。
 先由迁移账号执行
-`openviking/server/account_stores/sql/postgres/init.sql`，再执行
+`openviking/server/account_stores/sql/postgres/init.sql`（已包含 `frozen_files`
+列等完整结构）。用旧版 init.sql 建过的存量数据库需补执行一次
 `openviking/server/account_stores/sql/changes/0002_user_frozen_files.sql`。
-已有数据库只需执行一次该迁移，启动不会创建或迁移表。
+启动不会创建或迁移表。
 运行账号需要目标 schema 的 `USAGE`、五张 `ov_accounts*` 表的
 `SELECT, INSERT, UPDATE, DELETE` 和三个主键序列的 `USAGE, SELECT`，
 无需表所有权或 schema `CREATE` 权限。新部署首次启动会创建 `default` 账号。
